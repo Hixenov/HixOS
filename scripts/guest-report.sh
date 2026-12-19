@@ -36,5 +36,13 @@ check 'global theme' org.hixos.desktop "$(as_user kreadconfig6 --file kdeglobals
 fonts=$(fc-list ':lang=hy' family)
 check 'Armenian font' yes "$([[ "$fonts" == *Noto* ]] && echo yes || echo no)"
 
+check 'sudo without password' yes "$(as_user sudo -n true 2>/dev/null && echo yes || echo no)"
+check 'owner of our files' root:root "$(stat -c %U:%G /etc/xdg/kxkbrc)"
+check 'missing launchers' '' "$(
+    grep -h '^launchers=' /home/hixos/.config/plasma-org.kde.plasma.desktop-appletsrc | sed 's/^launchers=//' | tr ',' '\n' |
+        sed -n 's/^applications://p' | while read -r name; do [[ -e "/usr/share/applications/$name" ]] || echo "$name"; done | xargs
+)"
+check 'launchers are set' yes "$(grep -q '^launchers=.*konsole' /home/hixos/.config/plasma-org.kde.plasma.desktop-appletsrc && echo yes || echo no)"
+
 check 'failed system units' '' "$(systemctl --failed --plain --no-legend | awk '{print $1}' | xargs)"
 check 'failed user units' '' "$(as_user systemctl --user --failed --plain --no-legend | awk '{print $1}' | xargs)"
