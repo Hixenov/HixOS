@@ -61,6 +61,13 @@ end
 abbr --add g git
 abbr --add ... cd ../..
 
+# cyber: Cybercenter with live data (cyber --demo works offline)
+if command -q cybercenter
+    function cyber --wraps cybercenter
+        cybercenter --config $HOME/.config/cybercenter/config.toml $argv
+    end
+end
+
 # ---------- Claude Code on the right: Ctrl+Alt+C in Ghostty ----------
 # Ghostty turns the key into Ctrl+Alt+Shift+F12 and opens a split (see config.ghostty).
 # The current shell leaves its folder in a marker file, the new one picks it up and runs Claude.

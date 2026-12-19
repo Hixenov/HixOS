@@ -1,0 +1,862 @@
+version = 2
+fps = 30
+ascii = false
+symbols = [
+    "AAPL",
+    "MSFT",
+    "NVDA",
+    "GOOGL",
+    "AMZN",
+    "META",
+    "TSLA",
+    "SPY",
+]
+satellites = []
+enabled = []
+animation = true
+reduced_color = false
+theme = "ultraviolet"
+crt_scanlines = false
+fx_transitions = true
+audio_reactive = true
+ticker = true
+
+[[dashboards]]
+id = "18f2a28f7147fb18-39d8-0"
+name = "Control wall"
+layout = "control_desk"
+
+[[dashboards.widgets]]
+id = "18f2a28f7148322c-39d8-1"
+kind = "moon"
+title = ""
+accent = "cyan"
+animation = true
+speed = 1.0
+symbols = [
+    "AAPL",
+    "MSFT",
+    "NVDA",
+    "GOOGL",
+    "AMZN",
+    "META",
+    "TSLA",
+    "SPY",
+]
+satellites = []
+
+[[dashboards.widgets.cities]]
+name = "Yerevan"
+lat = 40.18
+lon = 44.51
+
+[dashboards.widgets.refresh]
+stocks = 30
+satellites = 21600
+flights = 120
+weather = 900
+threats = 900
+solar = 300
+seismology = 300
+radar = 600
+
+[[dashboards.widgets]]
+id = "18f2a28f71484f14-39d8-2"
+kind = "weather"
+title = ""
+accent = "cyan"
+animation = true
+speed = 1.0
+symbols = [
+    "AAPL",
+    "MSFT",
+    "NVDA",
+    "GOOGL",
+    "AMZN",
+    "META",
+    "TSLA",
+    "SPY",
+]
+satellites = []
+
+[[dashboards.widgets.cities]]
+name = "Yerevan"
+lat = 40.18
+lon = 44.51
+
+[dashboards.widgets.refresh]
+stocks = 30
+satellites = 21600
+flights = 120
+weather = 900
+threats = 900
+solar = 300
+seismology = 300
+radar = 600
+
+[[dashboards.widgets]]
+id = "18f2a28f71485428-39d8-3"
+kind = "weather_radar"
+title = ""
+accent = "cyan"
+animation = true
+speed = 1.0
+symbols = [
+    "AAPL",
+    "MSFT",
+    "NVDA",
+    "GOOGL",
+    "AMZN",
+    "META",
+    "TSLA",
+    "SPY",
+]
+satellites = []
+
+[[dashboards.widgets.cities]]
+name = "Yerevan"
+lat = 40.18
+lon = 44.51
+
+[dashboards.widgets.refresh]
+stocks = 30
+satellites = 21600
+flights = 120
+weather = 900
+threats = 900
+solar = 300
+seismology = 300
+radar = 600
+
+[[dashboards.widgets]]
+id = "18f2a28f71485680-39d8-4"
+kind = "solar"
+title = ""
+accent = "cyan"
+animation = true
+speed = 1.0
+symbols = [
+    "AAPL",
+    "MSFT",
+    "NVDA",
+    "GOOGL",
+    "AMZN",
+    "META",
+    "TSLA",
+    "SPY",
+]
+satellites = []
+
+[[dashboards.widgets.cities]]
+name = "Yerevan"
+lat = 40.18
+lon = 44.51
+
+[dashboards.widgets.refresh]
+stocks = 30
+satellites = 21600
+flights = 120
+weather = 900
+threats = 900
+solar = 300
+seismology = 300
+radar = 600
+
+[[dashboards.widgets]]
+id = "18f2a28f71485874-39d8-5"
+kind = "scope"
+title = ""
+accent = "cyan"
+animation = true
+speed = 1.0
+symbols = [
+    "AAPL",
+    "MSFT",
+    "NVDA",
+    "GOOGL",
+    "AMZN",
+    "META",
+    "TSLA",
+    "SPY",
+]
+satellites = []
+
+[[dashboards.widgets.cities]]
+name = "Yerevan"
+lat = 40.18
+lon = 44.51
+
+[dashboards.widgets.refresh]
+stocks = 30
+satellites = 21600
+flights = 120
+weather = 900
+threats = 900
+solar = 300
+seismology = 300
+radar = 600
+
+[[dashboards.widgets]]
+id = "18f2a28f71485b30-39d8-6"
+kind = "wireframe"
+title = ""
+accent = "green"
+animation = true
+speed = 1.0
+symbols = [
+    "AAPL",
+    "MSFT",
+    "NVDA",
+    "GOOGL",
+    "AMZN",
+    "META",
+    "TSLA",
+    "SPY",
+]
+satellites = []
+
+[[dashboards.widgets.cities]]
+name = "Yerevan"
+lat = 40.18
+lon = 44.51
+
+[dashboards.widgets.refresh]
+stocks = 30
+satellites = 21600
+flights = 120
+weather = 900
+threats = 900
+solar = 300
+seismology = 300
+radar = 600
+
+[[dashboards.widgets]]
+id = "18f2a28f71485d88-39d8-7"
+kind = "satellites"
+title = ""
+accent = "cyan"
+animation = true
+speed = 1.0
+symbols = [
+    "AAPL",
+    "MSFT",
+    "NVDA",
+    "GOOGL",
+    "AMZN",
+    "META",
+    "TSLA",
+    "SPY",
+]
+satellites = []
+
+[[dashboards.widgets.cities]]
+name = "Yerevan"
+lat = 40.18
+lon = 44.51
+
+[dashboards.widgets.refresh]
+stocks = 30
+satellites = 21600
+flights = 120
+weather = 900
+threats = 900
+solar = 300
+seismology = 300
+radar = 600
+
+[[dashboards.widgets]]
+id = "18f2a28f7148610c-39d8-8"
+kind = "flights"
+title = ""
+accent = "cyan"
+animation = true
+speed = 1.0
+symbols = [
+    "AAPL",
+    "MSFT",
+    "NVDA",
+    "GOOGL",
+    "AMZN",
+    "META",
+    "TSLA",
+    "SPY",
+]
+satellites = []
+
+[[dashboards.widgets.cities]]
+name = "Yerevan"
+lat = 40.18
+lon = 44.51
+
+[dashboards.widgets.refresh]
+stocks = 30
+satellites = 21600
+flights = 120
+weather = 900
+threats = 900
+solar = 300
+seismology = 300
+radar = 600
+
+[[dashboards.widgets]]
+id = "18f2a28f71486300-39d8-9"
+kind = "threats"
+title = ""
+accent = "cyan"
+animation = true
+speed = 1.0
+symbols = [
+    "AAPL",
+    "MSFT",
+    "NVDA",
+    "GOOGL",
+    "AMZN",
+    "META",
+    "TSLA",
+    "SPY",
+]
+satellites = []
+
+[[dashboards.widgets.cities]]
+name = "Yerevan"
+lat = 40.18
+lon = 44.51
+
+[dashboards.widgets.refresh]
+stocks = 30
+satellites = 21600
+flights = 120
+weather = 900
+threats = 900
+solar = 300
+seismology = 300
+radar = 600
+
+[[dashboards.widgets]]
+id = "18f2a28f71486490-39d8-a"
+kind = "global_threats"
+title = ""
+accent = "cyan"
+animation = true
+speed = 1.0
+symbols = [
+    "AAPL",
+    "MSFT",
+    "NVDA",
+    "GOOGL",
+    "AMZN",
+    "META",
+    "TSLA",
+    "SPY",
+]
+satellites = []
+
+[[dashboards.widgets.cities]]
+name = "Yerevan"
+lat = 40.18
+lon = 44.51
+
+[dashboards.widgets.refresh]
+stocks = 30
+satellites = 21600
+flights = 120
+weather = 900
+threats = 900
+solar = 300
+seismology = 300
+radar = 600
+
+[[dashboards.widgets]]
+id = "18f2a28f714866e8-39d8-b"
+kind = "seismology"
+title = ""
+accent = "cyan"
+animation = true
+speed = 1.0
+symbols = [
+    "AAPL",
+    "MSFT",
+    "NVDA",
+    "GOOGL",
+    "AMZN",
+    "META",
+    "TSLA",
+    "SPY",
+]
+satellites = []
+
+[[dashboards.widgets.cities]]
+name = "Yerevan"
+lat = 40.18
+lon = 44.51
+
+[dashboards.widgets.refresh]
+stocks = 30
+satellites = 21600
+flights = 120
+weather = 900
+threats = 900
+solar = 300
+seismology = 300
+radar = 600
+
+[[dashboards.widgets]]
+id = "18f2a28f71486940-39d8-c"
+kind = "system"
+title = ""
+accent = "cyan"
+animation = true
+speed = 1.0
+symbols = [
+    "AAPL",
+    "MSFT",
+    "NVDA",
+    "GOOGL",
+    "AMZN",
+    "META",
+    "TSLA",
+    "SPY",
+]
+satellites = []
+
+[[dashboards.widgets.cities]]
+name = "Yerevan"
+lat = 40.18
+lon = 44.51
+
+[dashboards.widgets.refresh]
+stocks = 30
+satellites = 21600
+flights = 120
+weather = 900
+threats = 900
+solar = 300
+seismology = 300
+radar = 600
+
+[[dashboards.widgets]]
+id = "18f2a28f71486bfc-39d8-d"
+kind = "matrix"
+title = ""
+accent = "cyan"
+animation = true
+speed = 1.0
+symbols = [
+    "AAPL",
+    "MSFT",
+    "NVDA",
+    "GOOGL",
+    "AMZN",
+    "META",
+    "TSLA",
+    "SPY",
+]
+satellites = []
+
+[[dashboards.widgets.cities]]
+name = "Yerevan"
+lat = 40.18
+lon = 44.51
+
+[dashboards.widgets.refresh]
+stocks = 30
+satellites = 21600
+flights = 120
+weather = 900
+threats = 900
+solar = 300
+seismology = 300
+radar = 600
+
+[[dashboards.widgets]]
+id = "18f2a28f71486eb8-39d8-e"
+kind = "starfield"
+title = ""
+accent = "cyan"
+animation = true
+speed = 0.5
+symbols = [
+    "AAPL",
+    "MSFT",
+    "NVDA",
+    "GOOGL",
+    "AMZN",
+    "META",
+    "TSLA",
+    "SPY",
+]
+satellites = []
+
+[[dashboards.widgets.cities]]
+name = "Yerevan"
+lat = 40.18
+lon = 44.51
+
+[dashboards.widgets.refresh]
+stocks = 30
+satellites = 21600
+flights = 120
+weather = 900
+threats = 900
+solar = 300
+seismology = 300
+radar = 600
+
+[[dashboards.widgets]]
+id = "18f2a28f714870ac-39d8-f"
+kind = "plasma"
+title = ""
+accent = "cyan"
+animation = true
+speed = 0.5
+symbols = [
+    "AAPL",
+    "MSFT",
+    "NVDA",
+    "GOOGL",
+    "AMZN",
+    "META",
+    "TSLA",
+    "SPY",
+]
+satellites = []
+
+[[dashboards.widgets.cities]]
+name = "Yerevan"
+lat = 40.18
+lon = 44.51
+
+[dashboards.widgets.refresh]
+stocks = 30
+satellites = 21600
+flights = 120
+weather = 900
+threats = 900
+solar = 300
+seismology = 300
+radar = 600
+
+[[dashboards.widgets]]
+id = "18f2a28f71487304-39d8-10"
+kind = "opsec"
+title = ""
+accent = "green"
+animation = true
+speed = 1.0
+symbols = [
+    "AAPL",
+    "MSFT",
+    "NVDA",
+    "GOOGL",
+    "AMZN",
+    "META",
+    "TSLA",
+    "SPY",
+]
+satellites = []
+
+[[dashboards.widgets.cities]]
+name = "Yerevan"
+lat = 40.18
+lon = 44.51
+
+[dashboards.widgets.refresh]
+stocks = 30
+satellites = 21600
+flights = 120
+weather = 900
+threats = 900
+solar = 300
+seismology = 300
+radar = 600
+
+[[dashboards.widgets]]
+id = "18f2a28f714877b4-39d8-11"
+kind = "coastal"
+title = ""
+accent = "cyan"
+animation = true
+speed = 1.0
+symbols = [
+    "AAPL",
+    "MSFT",
+    "NVDA",
+    "GOOGL",
+    "AMZN",
+    "META",
+    "TSLA",
+    "SPY",
+]
+satellites = []
+
+[[dashboards.widgets.cities]]
+name = "Yerevan"
+lat = 40.18
+lon = 44.51
+
+[dashboards.widgets.refresh]
+stocks = 30
+satellites = 21600
+flights = 120
+weather = 900
+threats = 900
+solar = 300
+seismology = 300
+radar = 600
+
+[[dashboards.widgets]]
+id = "18f2a28f71487b9c-39d8-12"
+kind = "grid_pulse"
+title = ""
+accent = "cyan"
+animation = true
+speed = 1.0
+symbols = [
+    "AAPL",
+    "MSFT",
+    "NVDA",
+    "GOOGL",
+    "AMZN",
+    "META",
+    "TSLA",
+    "SPY",
+]
+satellites = []
+
+[[dashboards.widgets.cities]]
+name = "Yerevan"
+lat = 40.18
+lon = 44.51
+
+[dashboards.widgets.refresh]
+stocks = 30
+satellites = 21600
+flights = 120
+weather = 900
+threats = 900
+solar = 300
+seismology = 300
+radar = 600
+
+[[dashboards.widgets]]
+id = "18f2a28f71487f20-39d8-13"
+kind = "wave_watch"
+title = ""
+accent = "cyan"
+animation = true
+speed = 1.0
+symbols = [
+    "AAPL",
+    "MSFT",
+    "NVDA",
+    "GOOGL",
+    "AMZN",
+    "META",
+    "TSLA",
+    "SPY",
+]
+satellites = []
+
+[[dashboards.widgets.cities]]
+name = "Yerevan"
+lat = 40.18
+lon = 44.51
+
+[dashboards.widgets.refresh]
+stocks = 30
+satellites = 21600
+flights = 120
+weather = 900
+threats = 900
+solar = 300
+seismology = 300
+radar = 600
+
+[[dashboards.widgets]]
+id = "18f2a28f71488114-39d8-14"
+kind = "river_gauge"
+title = ""
+accent = "cyan"
+animation = true
+speed = 1.0
+symbols = [
+    "AAPL",
+    "MSFT",
+    "NVDA",
+    "GOOGL",
+    "AMZN",
+    "META",
+    "TSLA",
+    "SPY",
+]
+satellites = []
+
+[[dashboards.widgets.cities]]
+name = "Yerevan"
+lat = 40.18
+lon = 44.51
+
+[dashboards.widgets.refresh]
+stocks = 30
+satellites = 21600
+flights = 120
+weather = 900
+threats = 900
+solar = 300
+seismology = 300
+radar = 600
+
+[[dashboards.widgets]]
+id = "18f2a28f714882a4-39d8-15"
+kind = "yield_curve"
+title = ""
+accent = "cyan"
+animation = true
+speed = 1.0
+symbols = [
+    "AAPL",
+    "MSFT",
+    "NVDA",
+    "GOOGL",
+    "AMZN",
+    "META",
+    "TSLA",
+    "SPY",
+]
+satellites = []
+
+[[dashboards.widgets.cities]]
+name = "Yerevan"
+lat = 40.18
+lon = 44.51
+
+[dashboards.widgets.refresh]
+stocks = 30
+satellites = 21600
+flights = 120
+weather = 900
+threats = 900
+solar = 300
+seismology = 300
+radar = 600
+
+[[dashboards.widgets]]
+id = "18f2a28f71488434-39d8-16"
+kind = "air_quality"
+title = ""
+accent = "cyan"
+animation = true
+speed = 1.0
+symbols = [
+    "AAPL",
+    "MSFT",
+    "NVDA",
+    "GOOGL",
+    "AMZN",
+    "META",
+    "TSLA",
+    "SPY",
+]
+satellites = []
+
+[[dashboards.widgets.cities]]
+name = "Yerevan"
+lat = 40.18
+lon = 44.51
+
+[dashboards.widgets.refresh]
+stocks = 30
+satellites = 21600
+flights = 120
+weather = 900
+threats = 900
+solar = 300
+seismology = 300
+radar = 600
+
+[[dashboards.widgets]]
+id = "18f2a28f714885c4-39d8-17"
+kind = "status_deck"
+title = ""
+accent = "cyan"
+animation = true
+speed = 1.0
+symbols = [
+    "AAPL",
+    "MSFT",
+    "NVDA",
+    "GOOGL",
+    "AMZN",
+    "META",
+    "TSLA",
+    "SPY",
+]
+satellites = []
+
+[[dashboards.widgets.cities]]
+name = "Yerevan"
+lat = 40.18
+lon = 44.51
+
+[dashboards.widgets.refresh]
+stocks = 30
+satellites = 21600
+flights = 120
+weather = 900
+threats = 900
+solar = 300
+seismology = 300
+radar = 600
+
+[[dashboards.widgets]]
+id = "18f2a28f714888e4-39d8-18"
+kind = "release_radar"
+title = ""
+accent = "cyan"
+animation = true
+speed = 1.0
+symbols = [
+    "AAPL",
+    "MSFT",
+    "NVDA",
+    "GOOGL",
+    "AMZN",
+    "META",
+    "TSLA",
+    "SPY",
+]
+satellites = []
+
+[[dashboards.widgets.cities]]
+name = "Yerevan"
+lat = 40.18
+lon = 44.51
+
+[dashboards.widgets.refresh]
+stocks = 30
+satellites = 21600
+flights = 120
+weather = 900
+threats = 900
+solar = 300
+seismology = 300
+radar = 600
+
+[rotation]
+enabled = true
+seconds = 12
+
+[[cities]]
+name = "Yerevan"
+lat = 40.18
+lon = 44.51
+
+[refresh]
+stocks = 30
+satellites = 21600
+flights = 120
+weather = 900
+threats = 900
+solar = 300
+seismology = 300
+radar = 600

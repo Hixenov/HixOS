@@ -125,6 +125,15 @@ if [[ "${SMOKE_TYPING:-0}" == 1 ]]; then
     keys ret
     sleep 2
     verify 'typing in the terminal' 'привет' "$(guest 'cat /home/hixos/typed' 2>/dev/null || true)"
+    # Cybercenter with the settings from /etc/skel, then quit with Ctrl+Q
+    type_text 'cyber'
+    keys ret
+    sleep 15
+    screenshot 07-cybercenter
+    verify 'cyber runs with our settings' yes "$(guest 'pgrep -f "^cybercenter --config /home/hixos/.config/cybercenter/config.toml" >/dev/null && echo yes || echo no' || true)"
+    keys ctrl-q
+    sleep 3
+    verify 'cyber quits' no "$(guest 'pgrep -x cybercenter >/dev/null && echo yes || echo no' || true)"
     type_text 'cd '
     keys slash
     type_text 'usr'

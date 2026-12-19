@@ -1,0 +1,20 @@
+# Repackages the Arch package from the author's GitHub release. The version and
+# the checksum are pinned: review the source before every update.
+
+pkgname='cybercenter'
+pkgver='1.10.0'
+pkgrel='1'
+pkgdesc='Terminal control wall with live public data feeds and system telemetry'
+url='https://github.com/masterhej/cybercenter'
+arch=('x86_64')
+license=('AGPL-3.0-or-later')
+optdepends=('libpulse: react to the sound that is playing')
+options=('!strip' '!debug')
+_file="${pkgname}-${pkgver}-1-x86_64.pkg.tar.zst"
+source=("${url}/releases/download/v${pkgver}/${_file}")
+noextract=("${_file}")
+sha256sums=('379c2cc84beb0e7e32024142b2ab598238b03aed56b99ec710e3bafd4d0f0359')
+
+package() {
+	bsdtar -xf "${srcdir}/${_file}" -C "${pkgdir}" usr
+}
