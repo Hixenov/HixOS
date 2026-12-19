@@ -81,17 +81,18 @@ agent_request() { # json, seconds to wait
     printf '%s\n' "$line"
 }
 agent_connect() {
-    local id=1 line
+    local id=1 line until=$((SECONDS + limit))
     if [[ -n "${agent_in:-}" ]]; then
-        # A previous VM: close its connection before the new one
+        # A previous VM or a reboot: close the old connection before the new one
         exec {agent_in}<&- {agent_out}>&-
+        kill "$agent_pid" 2>/dev/null || true
         wait "$agent_pid" 2>/dev/null || true
     fi
     coproc AGENT { exec socat - "UNIX-CONNECT:$tmp/agent"; }
     # Bash closes coproc descriptors in pipelines, plain copies stay open
     exec {agent_in}<&"${AGENT[0]}" {agent_out}>&"${AGENT[1]}"
     agent_pid=$AGENT_PID
-    until (( SECONDS >= limit )); do
+    until (( SECONDS >= until )); do
         kill -0 "$qemu_pid" 2>/dev/null || die "QEMU exited early"
         id=$((id + 1))
         # Old replies may still be queued, so read until the matching one
@@ -104,13 +105,14 @@ agent_connect() {
 }
 # Run a shell script in the guest as root, print its output, return its status
 guest() {
-    local request pid status
+    local request pid status until=$((SECONDS + 1200))
     request=$(jq -nc --arg script "$1" '{execute: "guest-exec", arguments:
         {path: "/bin/bash", arg: ["-c", $script], "capture-output": true}}')
     pid=$(agent_request "$request" 10 | jq -e '.return.pid') || return 125
     while :; do
         status=$(agent_request "{\"execute\":\"guest-exec-status\",\"arguments\":{\"pid\":$pid}}" 10) || return 125
         [[ "$(jq -r '.return.exited' <<<"$status")" == true ]] && break
+        if (( SECONDS >= until )); then echo "guest: no end after 1200 s: $1" >&2; return 124; fi
         sleep 0.5
     done
     jq -r '.return["out-data"] // empty' <<<"$status" | base64 -d

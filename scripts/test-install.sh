@@ -17,7 +17,6 @@ report=$smoke_dir/report.txt
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 # shellcheck source=scripts/vm-lib.sh
 source "$here/vm-lib.sh"
-limit=${SMOKE_TIMEOUT:-3600}
 work=${WORK_DIR:-$tmp}
 mkdir -p -- "$work"
 windows=$work/windows.img
@@ -227,9 +226,10 @@ verify 'the login manager is gone' no "$(guest '[ -e /usr/bin/plasmalogin ] && e
 
 log "boot the snapshot from the menu"
 offset=$(stat -c %s "$serial")
-guest 'systemctl reboot' >/dev/null 2>&1 || true
-wait_serial 'shimx64|HixOS' 120 "$offset" || true
-sleep 3
+# In the background: a direct reboot never answers, and the menu closes after 5 s
+guest 'systemd-run --quiet --on-active=1 systemctl reboot'
+wait_serial 'starting Boot[0-9A-F]+ "HixOS"' 120 "$offset" || give_up "no restart into the menu"
+sleep 2
 # linux → linux-lts → Snapshots, open it, skip the newest one (after the removal)
 keys down down ret
 sleep 1
@@ -245,7 +245,16 @@ verify 'root is a writable layer over the snapshot' overlay "$(guest 'findmnt -n
 verify 'the login manager is back in the snapshot' yes "$(guest '[ -e /usr/bin/plasmalogin ] && echo yes || echo no')"
 
 log "restore the snapshot"
-guest 'printf "y\ny\ny\ny\n" | timeout 300 limine-snapper-restore' >"$smoke_dir/restore.log" 2>&1 || true
+# It asks to confirm, then for a description. Every question reads all the input
+# that is there, and the end of input is an endless loop, so answer one by one.
+# shellcheck disable=SC2016
+guest 'export LC_ALL=C.UTF-8; cd /run; mkfifo answers; exec 3<>answers; : >restore.log
+    timeout -k 5 300 limine-snapper-restore <&3 >restore.log 2>&1 &
+    answer() { for _ in {1..120}; do grep -qF "$1" restore.log && break; sleep 0.5; done; echo "$2" >&3; }
+    answer "[r/l/c]" r
+    answer "Description for backup" ""
+    status=0; wait $! || status=$?
+    cat restore.log; exit $status' >"$smoke_dir/restore.log" 2>&1 || echo "FAIL: limine-snapper-restore" | tee -a "$report"
 stop_vm
 start_vm 4-restored
 wait_system 40-restored
@@ -258,9 +267,10 @@ log "Windows from the menu"
 # The stand-in for Windows is not signed, so this part runs without Secure Boot
 virt-fw-vars --loglevel warning --inplace "$tmp/vars.fd" --set-false SecureBootEnable
 start_vm 5-windows
-wait_serial 'shimx64|HixOS' 60 0 || true
-sleep 3
-keys down down down
+wait_serial 'starting Boot[0-9A-F]+ "HixOS"' 60 0 || true
+sleep 2
+# linux → HixOS → Windows
+keys up up
 screenshot 50-windows-entry
 keys ret
 if wait_serial 'UEFI Interactive Shell' 60 0; then
