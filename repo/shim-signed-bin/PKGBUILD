@@ -1,0 +1,21 @@
+# Based on the AUR package shim-signed-bin by nl6720 <nl6720@archlinux.org>
+# The signature of Microsoft exists only on the prebuilt file, so shim cannot
+# be built from source. Must stay at 16.0 or newer: 15.8 halts with Limine.
+
+pkgname='shim-signed-bin'
+pkgver='16.1+fedora+7'
+pkgrel='1'
+pkgdesc='Initial UEFI bootloader signed by Microsoft (prebuilt x64 binaries from Fedora)'
+url='https://koji.fedoraproject.org/koji/packageinfo?packageID=14502'
+arch=('x86_64')
+license=('BSD-2-Clause')
+options=('!strip' '!debug')
+conflicts=("${pkgname%-bin}")
+provides=("${pkgname%-bin}=${pkgver}")
+source=("https://kojipkgs.fedoraproject.org/packages/shim/${pkgver//+fedora+/\/}/x86_64/shim-x64-${pkgver//+fedora+/-}.x86_64.rpm")
+sha512sums=('642f7bd66f9d420fed5d5686d968a2065af445b4e7ba3d27a0a4f5852aefadd1835c485968e7bdc7cea5f377095bd3efcc8636837e3059a19cfab1c777e218f0')
+
+package() {
+	install -Dm0644 -t "${pkgdir}/usr/share/${pkgname%-bin}/" \
+		"${srcdir}/usr/lib/efi/shim/${pkgver//+fedora+/-}/EFI/fedora/"{shim,mm}x64.efi
+}

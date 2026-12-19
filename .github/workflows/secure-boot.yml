@@ -1,0 +1,57 @@
+name: secure-boot
+
+on:
+  push:
+    branches-ignore: [ci-screenshots]
+    paths:
+      - .github/workflows/secure-boot.yml
+      - installer/sign-limine.sh
+      - repo/shim-signed-bin/**
+      - scripts/test-secure-boot.sh
+  schedule:
+    # Catches a new Limine release that breaks the shim setup
+    - cron: '17 4 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: secure-boot-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  shim-limine:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    container:
+      image: archlinux:latest
+      options: --privileged
+    steps:
+      - name: Install tools
+        run: |
+          pacman -Syu --noconfirm --needed base-devel busybox cpio dosfstools edk2-ovmf \
+            gptfdisk limine mtools openssl qemu-base sbsigntools virt-firmware
+          # Only the kernel image is needed, so skip the initramfs tools
+          pacman -Sdd --noconfirm linux
+      - uses: actions/checkout@v7
+      - name: Build and install shim-signed-bin
+        run: |
+          useradd -m builder
+          cp -r repo/shim-signed-bin /home/builder/shim
+          chown -R builder: /home/builder/shim
+          runuser -u builder -- bash -c 'cd ~/shim && makepkg --noconfirm'
+          pacman -U --noconfirm /home/builder/shim/*.pkg.tar.zst
+          pacman -Q shim-signed-bin limine linux
+      - name: Boot with Secure Boot
+        run: scripts/test-secure-boot.sh logs
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: secure-boot-logs
+          path: logs
+          retention-days: 14
