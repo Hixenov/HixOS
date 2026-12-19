@@ -1,0 +1,109 @@
+# HixOS — CLAUDE.md
+
+Собственный дистрибутив на базе Arch Linux, собирается через archiso.
+Со мной общайся по-русски. Код, комментарии и коммиты пиши на английском.
+
+## Цели
+- Игры (в первую очередь CS2, нативная Linux-версия), разработка (Rust, Git/GitHub, Claude Code), трейдинг (TradingView + TradingView MCP).
+- Надёжность и откат важнее экзотики: времени чинить систему мало.
+- Железо: AMD Ryzen (Zen 4/5) + NVIDIA RTX 50-й серии. ISO должен работать и на графике Intel/AMD, драйвер выбирается автоматически.
+- Дуалбут с Windows (FACEIT и GTA Online). Secure Boot остаётся включённым.
+- Локаль: ru_RU.UTF-8 + en_US.UTF-8. Раскладки us, ru, am (phonetic), переключение Alt+Shift. Часовой пояс Asia/Yerevan.
+
+## Структура репозитория (целевая — обновляй, если меняется)
+```
+profile/              archiso-профиль на основе releng
+  airootfs/           файлы, которые попадают в live-систему
+  packages.x86_64
+  pacman.conf
+  profiledef.sh       здесь же file_permissions для скриптов
+installer/            конфиг archinstall + post-install скрипт
+repo/                 PKGBUILD-ы AUR-пакетов → собственный pacman-репозиторий
+branding/             логотип, обои, тема загрузчика, os-release
+scripts/build.sh      сборка ISO → out/
+scripts/test-vm.sh    запуск ISO в QEMU (UEFI, OVMF)
+docs/decisions.md     журнал решений: что выбрали и почему
+docs/hardware-checklist.md  проверки на реальном ПК с live-USB
+```
+
+## Команды (обновляй, когда меняются)
+- Сборка: `./scripts/build.sh` → `out/hixos-*.iso`
+- Тест в VM: `./scripts/test-vm.sh out/<iso>` — QEMU + OVMF; без KVM работает в режиме TCG
+- Скриншот VM: QEMU monitor `screendump` → PNG, затем открой и посмотри сам
+- Проверка пакета перед добавлением: `pacman -Si <pkg>` (в контейнере сборки)
+
+## Среда сборки
+- mkarchiso нужны Arch и root. Если хост не Arch, сборка идёт в контейнере `archlinux:latest` с `--privileged` или в WSL2 Arch.
+- Рабочая папка сборки (work/) должна лежать на Linux-ФС, не на NTFS.
+- Если нужен sudo-пароль или установка чего-то на хост, не обходи это: дай мне готовую команду, я выполню её сам.
+
+## Облачная сессия
+Основное место работы: сессия Claude Code в облаке с клоном `Hixenov/HixOS`.
+
+**Первым делом в каждой сессии.** По умолчанию git там настроен как `Claude <noreply@anthropic.com>`:
+```
+git config user.name "Hixenov"
+git config user.email "205503302+Hixenov@users.noreply.github.com"
+```
+Перед каждым push проверь авторов: `git log --format='%an <%ae>'`. Там должен быть только этот адрес.
+
+**Ветка.** По умолчанию сессия работает в своей ветке. Push в `main` я разрешаю первым сообщением сессии. Если такого разрешения нет, работай и пушь в ветку сессии.
+
+**Что делать:** правки, lint (`bash -n`, проверка JSON/YAML, shellcheck, если установлен), commit, push, `gh run watch`, просмотр скриншотов из CI.
+
+**Чего не делать:** не запускать `mkarchiso` и QEMU, не собирать ISO и пакеты. Сборка, пакеты, `pacman -Si` и smoke-тест идут только в GitHub Actions. Тесты установки, дуалбута и Secure Boot идут на игровом ПК.
+
+**Если `gh run watch` откажет** (`gh` может работать только через REST):
+```
+gh api repos/Hixenov/HixOS/actions/runs
+gh api repos/Hixenov/HixOS/actions/runs/<id>/jobs
+```
+
+**Скриншоты.** Артефакты Actions отсюда не скачиваются: они лежат на `productionresultssa*.blob.core.windows.net`. Smoke-тест кладёт скриншоты последнего запуска в orphan-ветку `ci-screenshots`, CI перезаписывает её через force-push:
+```
+git fetch origin +ci-screenshots:refs/remotes/origin/ci-screenshots
+git ls-tree -r --name-only origin/ci-screenshots
+git show origin/ci-screenshots:RUN.txt
+git show origin/ci-screenshots:<file>.png > /tmp/<file>.png
+```
+Сначала сверь SHA в `RUN.txt` со своим коммитом, иначе скриншот может быть от другого запуска. Сам в эту ветку не пушь. `upload-artifact` остаётся для скачивания вручную.
+
+**Доступ в сеть:** `archlinux.org`, `aur.archlinux.org`, `geo.mirror.pkgbuild.com`, `github.com`.
+
+**Только после отдельного «ок» в чате:** GitHub Release, секреты, GPG-ключи.
+
+## Жёсткие правила — без исключений
+- Никаких разметок, mkfs, wipefs, dd, установщиков, bootctl, efibootmgr и sbctl на реальных дисках и прошивке хоста. Всё запускается только в QEMU на файлах-образах.
+- Перед любыми действиями с Secure Boot, ESP или разделами на реальном ПК напомни мне сохранить ключ восстановления BitLocker и приостановить BitLocker.
+- Установщик по умолчанию не трогает существующие разделы и ESP Windows. Любое форматирование — только после явного подтверждения на экране.
+- Никаких паролей, токенов и ключей в репозитории.
+- Пакеты, опции и параметры ядра не выдумывай. Источник истины — ArchWiki и man.
+- Твики только проверенные, без «магических» настроек ради FPS.
+
+## Как работаем
+1. Большие изменения начинаются с плана. Жди моего «ок».
+2. Цикл каждой фазы: сборка → загрузка в QEMU → скриншот → посмотреть → коммит → короткий отчёт (что сделано, как проверено, что дальше).
+3. «Готово» говори только с доказательствами: лог сборки, скриншот, вывод команды.
+4. Всё, что в VM не проверить (NVIDIA, Steam/CS2, Secure Boot на железе, TradingView MCP), записывай в `docs/hardware-checklist.md`.
+5. Каждое заметное решение — одной строкой в `docs/decisions.md`.
+6. Одна логическая правка — один коммит (Conventional Commits: feat:, fix:, docs:, chore:).
+
+## Ключевые решения по системе
+- База: Arch Linux + archiso. В os-release: `ID=hixos`, `ID_LIKE=arch`.
+- Рабочий стол: KDE Plasma 6 на Wayland, плюс KDE Connect (телефон Samsung Galaxy).
+- ФС и откат: Btrfs + snapper + snap-pac, загрузка в снапшоты из меню. Запасное ядро — linux-lts.
+- Загрузчик: решение не принято, выбрать и обосновать. Условия: дуалбут, Secure Boot через sbctl с ключами Microsoft, загрузка в снапшоты, ESP от Windows часто всего 100 МБ.
+- NVIDIA: только open kernel modules (для RTX 50 обязательны). Актуальные пакеты и параметры — по ArchWiki.
+- Игры: Steam (multilib), gamemode, MangoHud, gamescope, ProtonUp-Qt. CS2 запускается нативно, не через Proton.
+- Разработка: base-devel, rustup, git, github-cli, Docker, Node.js, Claude Code (официальный установщик).
+- Приложения: Telegram, Spotify, TradingView (из AUR через свой репозиторий), Flatpak + Flathub, PipeWire.
+
+## TradingView + MCP
+- Официальный Claude Desktop на Linux поддерживает только Ubuntu/Debian. Поэтому на HixOS TradingView MCP подключается к Claude Code (CLI).
+- В системе должны быть nodejs, npm, git и TradingView Desktop.
+- Два ярлыка: обычный «TradingView» и «TradingView (Claude)». Второй запускается с `--remote-debugging-port=9222`. Порт слушает только 127.0.0.1 и в файрволе наружу не открывается. В автозапуск отладочный режим не ставить.
+- Сам MCP-сервер (tradesdontlie/tradingview-mcp или используемый форк) ставлю я в `~/tradingview-mcp`. Регистрация:
+  `claude mcp add --scope user tradingview -- node ~/tradingview-mcp/src/server.js`
+  Проверка: попросить Claude вызвать `tv_health_check`.
+- Через MCP — только графики, индикаторы, Pine Script и скриншоты. Торговую панель, брокера и ордера не трогать.
+- Проверка MCP — пункт в `docs/hardware-checklist.md` (в VM без подписки и входа не проверяется).
