@@ -2,7 +2,7 @@
 
 Дистрибутив на базе Arch Linux для игр, разработки и трейдинга. Собирается через [archiso](https://wiki.archlinux.org/title/Archiso).
 
-**Состояние: фаза 0.** Пока собирается неизменённый профиль releng из archiso 92, то есть обычный установочный образ Arch. Ставить HixOS ещё рано.
+**Состояние: фаза 1.** Собирается минимальный live-образ: консоль, ядра `linux` и `linux-lts`, только UEFI. Установщика и рабочего стола пока нет, ставить HixOS ещё рано.
 
 - План по фазам: [docs/superpowers/plans/2026-12-19-hixos.md](docs/superpowers/plans/2026-12-19-hixos.md)
 - Решения: [docs/decisions.md](docs/decisions.md)
@@ -19,6 +19,10 @@ sha256sum -c *.iso.sha256
 ```
 
 Вручную, на Arch Linux с правами root и пакетом `archiso`: `./scripts/build.sh`.
+
+## Проверка Secure Boot
+
+Workflow `secure-boot` загружает в QEMU цепочку shim → Limine → ядро с включённым Secure Boot и проверяет, что без `.sbat` или с чужой подписью загрузка запрещена. Запускается при изменении этих файлов и раз в неделю. Сам live-образ не подписан.
 
 ## Скриншоты последней загрузки
 

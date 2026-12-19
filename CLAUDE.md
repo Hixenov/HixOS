@@ -17,12 +17,13 @@ profile/              archiso-профиль на основе releng
   packages.x86_64
   pacman.conf
   profiledef.sh       здесь же file_permissions для скриптов
-installer/            конфиг archinstall + post-install скрипт
+installer/            конфиг archinstall, post-install, подпись Limine для shim
 repo/                 PKGBUILD-ы AUR-пакетов → собственный pacman-репозиторий
 branding/             логотип, обои, тема загрузчика, os-release
 scripts/build.sh      сборка ISO → out/
 scripts/test-vm.sh    запуск ISO в QEMU (UEFI, OVMF)
 docs/decisions.md     журнал решений: что выбрали и почему
+docs/superpowers/plans/     общий план и задачи по фазам
 docs/hardware-checklist.md  проверки на реальном ПК с live-USB
 ```
 
@@ -31,6 +32,7 @@ docs/hardware-checklist.md  проверки на реальном ПК с live-
 - Ход сборки: `gh run watch <id> --exit-status`
 - Скриншоты загрузки: ветка `ci-screenshots`, команды в разделе «Скриншоты из CI». Открой и посмотри сам
 - Тест в VM на игровом ПК: `./scripts/test-vm.sh out/<iso>` — QEMU + OVMF; с `--smoke <dir>` без окна, сохраняет скриншоты и лог
+- Проверка shim → Limine с Secure Boot: workflow `secure-boot`, скрипт `./scripts/test-secure-boot.sh <папка логов>` (только Arch, файлы-образы)
 - Проверка прав, симлинков и CRLF: `./scripts/check-modes.sh`. Симлинк с ноутбука: `./scripts/git-symlink.sh <путь> <цель>`
 - Проверка пакетов: `pacman -Si` для всего списка выполняет задание `lint`
 
