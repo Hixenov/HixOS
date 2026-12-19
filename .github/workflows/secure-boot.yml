@@ -6,7 +6,7 @@ on:
     paths:
       - .github/workflows/secure-boot.yml
       - branding/**
-      - installer/sign-limine.sh
+      - repo/hixos-boot/hixos-sign-limine
       - repo/hixos-branding/**
       - repo/shim-signed-bin/**
       - scripts/build-packages.sh

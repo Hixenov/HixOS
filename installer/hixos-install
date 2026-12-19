@@ -1,0 +1,248 @@
+#!/usr/bin/env bash
+# HixOS installer. Never changes a partition table. Formats only partitions
+# whose names the user has typed, and refuses anything that looks like Windows.
+set -euo pipefail
+
+share=/usr/share/hixos-installer
+target=/mnt
+guid_esp=c12a7328-f81f-11d2-ba4b-00a0c93ec93b
+guid_msr=e3c9e316-0b5c-4db8-817d-f92df00215ae
+guid_winre=de94bba4-06d1-4d40-a16a-bfd50179d6ac
+min_root=$((20 * 1024 ** 3))
+min_boot=$((1024 ** 3))
+min_esp_free=$((10 * 1024 ** 2))
+
+formatted=no
+die() {
+    echo >&2
+    echo "ОШИБКА: $*" >&2
+    if [[ $formatted == no ]]; then echo "На дисках ничего не изменилось." >&2; fi
+    exit 1
+}
+title() { printf '\n── %s\n' "$*"; }
+ask() { # prompt; the answer goes to $answer
+    read -r -p "$1" answer || die "ввод закончился"
+}
+ask_secret() {
+    read -r -s -p "$1" answer || die "ввод закончился"
+    echo
+}
+confirm() { # prompt, exact text
+    ask "$1"
+    [[ "$answer" == "$2" ]] || die "отменено: нужно было набрать «$2»"
+}
+
+prop() { lsblk -dnro "$2" -- "$1" 2>/dev/null | head -n 1; }
+signature() { blkid -p -s TYPE -o value -- "$1" 2>/dev/null || true; }
+disk_of() { prop "$1" PKNAME; }
+describe() { lsblk -dno NAME,SIZE,FSTYPE,LABEL,PARTLABEL -- "$1"; }
+
+check_partition() { # device
+    [[ "$1" =~ ^/dev/[a-z0-9]+$ && -b "$1" ]] || die "нет такого раздела: $1"
+    [[ "$(prop "$1" TYPE)" == part ]] || die "$1 не раздел, а целый диск или другое устройство"
+    [[ "$(prop "$1" RO)" == 0 ]] || die "$1 доступен только для чтения"
+    local used
+    used=$(lsblk -nro MOUNTPOINTS -- "$1" | tr -d '[:space:]')
+    [[ -z "$used" ]] || die "$1 сейчас используется: $used"
+    [[ "$(disk_of "$1")" != "$live_disk" ]] || die "$1 находится на носителе с этим образом"
+}
+check_format_target() { # device, minimum size
+    local type fs
+    check_partition "$1"
+    type=$(prop "$1" PARTTYPE)
+    fs=$(signature "$1")
+    case "${type,,}" in
+        "$guid_esp") die "$1 — это ESP с загрузчиками, форматировать его нельзя" ;;
+        "$guid_msr" | "$guid_winre") die "$1 — служебный раздел Windows" ;;
+    esac
+    case "${fs,,}" in
+        ntfs | bitlocker | refs | exfat) die "$1 содержит $fs, похоже на данные Windows" ;;
+    esac
+    (( $(lsblk -dnbro SIZE -- "$1") >= $2 )) ||
+        die "$1 слишком мал, нужно не меньше $(($2 / 1024 ** 3)) ГиБ"
+}
+
+(( EUID == 0 )) || { echo "Запусти через sudo: sudo hixos-install" >&2; exit 1; }
+[[ -d /sys/firmware/efi/efivars ]] || die "система загружена не через UEFI"
+[[ -d /run/archiso ]] || die "установщик работает только в live-образе HixOS"
+live_source=$(findmnt -no SOURCE /run/archiso/bootmnt 2>/dev/null || true)
+live_disk=$([[ -b "$live_source" ]] && disk_of "$live_source" || true)
+! mountpoint -q "$target" || die "$target занят, размонтируй его"
+
+cat <<'TEXT'
+Установка HixOS
+
+Установщик не меняет таблицу разделов. Он форматирует только те разделы,
+имена которых ты наберёшь сам. Разделы создай заранее, например в KDE
+Partition Manager или cfdisk:
+  · система, от 20 ГиБ, лучше от 100
+  · /boot, от 1 ГиБ, лучше 4: здесь лежат ядра и снапшоты
+  · ESP уже есть, если на диске стоит Windows. На пустом диске создай
+    раздел «EFI System» на 300 МиБ
+/boot и ESP должны быть на одном диске.
+TEXT
+
+title "BitLocker"
+cat <<'TEXT'
+Если рядом Windows, до установки в ней нужно выполнить (PowerShell от
+администратора):
+  manage-bde -protectors -get C:                     и сохранить ключ вне этого ПК
+  Suspend-BitLocker -MountPoint C: -RebootCount 0
+Без ключа после изменений загрузки Windows может не открыться.
+TEXT
+confirm 'Ключ сохранён и защита приостановлена, или BitLocker и Windows нет. Напиши «да»: ' да
+
+title "Диски"
+lsblk -o NAME,SIZE,TYPE,FSTYPE,LABEL,PARTLABEL,MOUNTPOINTS
+echo
+
+ask 'Раздел для системы (например nvme0n1p5): '
+root_dev=/dev/${answer#/dev/}
+check_format_target "$root_dev" "$min_root"
+ask 'Раздел для /boot: '
+boot_dev=/dev/${answer#/dev/}
+check_format_target "$boot_dev" "$min_boot"
+[[ "$boot_dev" != "$root_dev" ]] || die "для системы и /boot нужны разные разделы"
+
+ask 'Раздел ESP: '
+esp_dev=/dev/${answer#/dev/}
+check_partition "$esp_dev"
+[[ "$(prop "$esp_dev" PARTTYPE)" == "$guid_esp" ]] || die "$esp_dev не имеет типа «EFI System»"
+[[ "$(disk_of "$esp_dev")" == "$(disk_of "$boot_dev")" ]] || die "ESP и /boot должны быть на одном диске"
+
+esp_format=no windows_esp=no fallback=no
+tmp=$(mktemp -d)
+cleanup() {
+    ! mountpoint -q "$tmp/esp" || umount "$tmp/esp"
+    rm -f -- "$tmp/config.json" "$tmp/creds.json"
+    rmdir -- "$tmp/esp" "$tmp" 2>/dev/null || true
+}
+trap cleanup EXIT
+mkdir "$tmp/esp"
+case "$(signature "$esp_dev")" in
+    vfat)
+        mount -o ro "$esp_dev" "$tmp/esp"
+        free=$(df --output=avail -B1 "$tmp/esp" | tail -n 1)
+        [[ ! -d "$tmp/esp/EFI/Microsoft" ]] || windows_esp=yes
+        [[ $windows_esp == yes || -e "$tmp/esp/EFI/BOOT/BOOTX64.EFI" ]] || fallback=yes
+        for path in EFI/hixos boot/limine boot limine .; do
+            [[ ! -e "$tmp/esp/$path/limine.conf" ]] ||
+                die "на ESP уже есть $path/limine.conf, он помешает загрузке HixOS"
+        done
+        umount "$tmp/esp"
+        (( free >= min_esp_free )) ||
+            die "на ESP мало места: свободно $((free / 1024 ** 2)) МиБ, нужно $((min_esp_free / 1024 ** 2))"
+        ;;
+    '')
+        # Nothing at all on it: a fresh partition on a new disk
+        [[ "$(blkid -p -- "$esp_dev" 2>/dev/null | grep -c 'USAGE=' || true)" == 0 ]] ||
+            die "$esp_dev содержит неизвестные данные"
+        esp_format=yes fallback=yes
+        ;;
+    *) die "$esp_dev не FAT32, это не похоже на ESP" ;;
+esac
+
+title "Пользователь"
+ask 'Имя пользователя (латиницей, маленькими буквами): '
+user=$answer
+[[ "$user" =~ ^[a-z_][a-z0-9_-]{0,30}$ && "$user" != root ]] || die "такое имя не подойдёт: $user"
+ask_secret 'Пароль: '
+password=$answer
+[[ -n "$password" ]] || die "пароль пустой"
+ask_secret 'Пароль ещё раз: '
+[[ "$answer" == "$password" ]] || die "пароли не совпали"
+ask 'Имя компьютера [hixos]: '
+host=${answer:-hixos}
+[[ "$host" =~ ^[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?$ ]] || die "такое имя не подойдёт: $host"
+
+windows=no
+entries=$(efibootmgr 2>/dev/null || true)
+if grep -F 'Windows Boot Manager' <<<"$entries" >/dev/null; then windows=yes; fi
+
+title "Проверь"
+echo "Будут СТЁРТЫ:"
+echo "  система: $(describe "$root_dev")"
+echo "  /boot:   $(describe "$boot_dev")"
+if [[ $esp_format == yes ]]; then
+    echo "  ESP:     $(describe "$esp_dev") — пустой, будет отформатирован"
+else
+    echo "Не форматируется:"
+    echo "  ESP:     $(describe "$esp_dev") — добавится папка EFI/hixos, копия ESP сохранится"
+fi
+echo "Windows: $([[ $windows == yes ]] && echo 'найдена, будет пункт в меню' || echo 'не найдена')"
+echo
+confirm "Чтобы стереть раздел системы, набери его имя (${root_dev#/dev/}): " "${root_dev#/dev/}"
+confirm "Чтобы стереть раздел /boot, набери его имя (${boot_dev#/dev/}): " "${boot_dev#/dev/}"
+if [[ $esp_format == yes ]]; then
+    confirm "Чтобы отформатировать пустой ESP, набери его имя (${esp_dev#/dev/}): " "${esp_dev#/dev/}"
+else
+    confirm 'Разрешить запись папки EFI/hixos на ESP? Напиши «да»: ' да
+fi
+
+title "Интернет и ключи pacman"
+systemctl start pacman-init.service
+curl -fsS --max-time 20 -o /dev/null https://geo.mirror.pkgbuild.com/lastupdate || die "нет интернета, он нужен для установки"
+grep -q '^\[hixos\]$' /etc/pacman.conf ||
+    printf '\n[hixos]\nSigLevel = Optional TrustAll\nServer = file:///opt/hixos-repo\n\n' >>/etc/pacman.conf
+
+title "Форматирование"
+formatted=yes
+failed() {
+    echo >&2
+    echo "Установка прервалась. Разделы системы и /boot уже отформатированы." >&2
+    echo "Windows и её файлы не изменены. Журнал: /var/log/archinstall/install.log" >&2
+    umount -R "$target" 2>/dev/null || true
+    cleanup
+}
+trap failed EXIT
+wipefs --all --quiet -- "$root_dev" "$boot_dev"
+mkfs.btrfs --quiet --force --label HixOS "$root_dev"
+mkfs.fat -F 32 -n HIXBOOT "$boot_dev" >/dev/null
+[[ $esp_format == no ]] || mkfs.fat -F 32 -n ESP "$esp_dev" >/dev/null
+
+mount "$root_dev" "$target"
+for subvolume in @ @home @log @pkg; do btrfs --quiet subvolume create "$target/$subvolume"; done
+umount "$target"
+options=noatime,compress=zstd:1
+mount -o "$options,subvol=/@" "$root_dev" "$target"
+mount --mkdir -o "$options,subvol=/@home" "$root_dev" "$target/home"
+mount --mkdir -o "$options,subvol=/@log" "$root_dev" "$target/var/log"
+mount --mkdir -o "$options,subvol=/@pkg" "$root_dev" "$target/var/cache/pacman/pkg"
+mount --mkdir -o umask=0077 "$boot_dev" "$target/boot"
+
+if [[ $esp_format == no ]]; then
+    title "Копия ESP"
+    install -d -m 700 "$target/var/lib/hixos"
+    dd if="$esp_dev" of="$target/var/lib/hixos/esp-backup.img" bs=4M status=none
+    cmp -- "$esp_dev" "$target/var/lib/hixos/esp-backup.img"
+    echo "сохранена в /var/lib/hixos/esp-backup.img"
+fi
+
+title "Установка системы, это займёт время"
+hash=$(openssl passwd -6 -stdin <<<"$password")
+password='' answer=''
+(
+    umask 077
+    read -r -a extra <<<"${HIXOS_EXTRA_PACKAGES:-}"
+    jq --arg host "$host" '.hostname = $host | .packages += $ARGS.positional' \
+        "$share/archinstall.json" --args -- "${extra[@]}" >"$tmp/config.json"
+    jq -n --arg user "$user" --arg hash "$hash" \
+        '{users: [{username: $user, enc_password: $hash, sudo: true}]}' >"$tmp/creds.json"
+)
+archinstall --config "$tmp/config.json" --creds "$tmp/creds.json" --silent \
+    --skip-boot --skip-ntp --skip-wkd --skip-version-check --skip-wifi-check
+rm -f -- "$tmp/creds.json"
+[[ -x "$target/usr/bin/plasmalogin" ]] || { echo "archinstall не поставил систему" >&2; exit 1; }
+
+"$share/post-install.sh" "$target" "$(blkid -s UUID -o value "$root_dev")" \
+    "$(blkid -s PARTUUID -o value "$esp_dev")" "$fallback" "$windows"
+
+umount -R "$target"
+trap cleanup EXIT
+cat <<'TEXT'
+
+HixOS установлен. Вынь флешку и перезагрузи ПК.
+
+Secure Boot: после первого запуска HixOS выполни  sudo hixos-secureboot enroll
+Windows: запусти её один раз и выполни  Resume-BitLocker -MountPoint C:
+TEXT

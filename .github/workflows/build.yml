@@ -26,13 +26,14 @@ jobs:
     container: archlinux:latest
     steps:
       - name: Install tools
-        run: pacman -Syu --noconfirm --needed git shellcheck actionlint fish
+        run: pacman -Syu --noconfirm --needed git jq shellcheck actionlint fish
       - uses: actions/checkout@v7
       - name: Trust the checkout
         run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - name: Check shell scripts
         run: |
-          mapfile -t scripts < <(git ls-files 'scripts/*.sh' 'installer/*.sh')
+          mapfile -t scripts < <(git ls-files 'scripts/*.sh' 'installer/*.sh' \
+            installer/hixos-install 'repo/hixos-boot/hixos-*')
           for script in "${scripts[@]}"; do bash -n "$script"; done
           shellcheck "${scripts[@]}"
       - name: Check Fish configuration
@@ -48,9 +49,7 @@ jobs:
       - name: Check that every package exists
         run: |
           pacman --config profile/pacman.conf -Sy
-          # Packages from repo/ are built in the next job, not downloaded
-          mapfile -t packages < <(grep -vE '^[[:space:]]*(#|$)' profile/packages.x86_64 |
-            while read -r name; do [[ -d "repo/$name" ]] || echo "$name"; done)
+          mapfile -t packages < <(scripts/list-packages.sh)
           pacman --config profile/pacman.conf -Si "${packages[@]}" >/dev/null
           echo "${#packages[@]} packages found"
 
@@ -63,13 +62,19 @@ jobs:
         run: |
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc
           df -h /
+      # limine-* need GraalVM and several minutes each, so keep the results
+      - uses: actions/cache@v6
+        with:
+          path: pkg-cache
+          key: packages-${{ hashFiles('repo/limine-*/**', 'repo/shim-signed-bin/**') }}
+          restore-keys: packages-
       - name: Build the ISO
         run: |
-          mkdir -p "$RUNNER_TEMP/work"
+          mkdir -p "$RUNNER_TEMP/work" pkg-cache
           docker run --rm --privileged \
             -v "$GITHUB_WORKSPACE:/repo" -v "$RUNNER_TEMP/work:/work" \
-            -e WORK_DIR=/work/build archlinux:latest \
-            bash -c 'pacman -Syu --noconfirm --needed archiso base-devel librsvg && /repo/scripts/build.sh'
+            -e WORK_DIR=/work/build -e PKG_CACHE=/repo/pkg-cache archlinux:latest \
+            bash -c 'pacman -Syu --noconfirm --needed archiso base-devel git gradle librsvg && /repo/scripts/build.sh'
           df -h /
       - uses: actions/upload-artifact@v7
         with:
@@ -133,8 +138,40 @@ jobs:
           path: smoke
           retention-days: 14
 
+  install:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        scenario: [dualboot, second-disk]
+    container:
+      image: archlinux:latest
+      options: --privileged
+    steps:
+      - name: Install tools
+        run: |
+          pacman -Syu --noconfirm --needed qemu-base edk2-ovmf edk2-shell socat jq \
+            mtools dosfstools ntfsprogs gptfdisk virt-firmware
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: iso
+          path: out
+      - name: Install HixOS next to Windows
+        env:
+          SCENARIO: ${{ matrix.scenario }}
+        run: scripts/test-install.sh "$SCENARIO" "install/$SCENARIO" out/*.iso
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: install-${{ matrix.scenario }}
+          path: install
+          retention-days: 14
+
   publish-screenshots:
-    needs: smoke
+    needs: [smoke, install]
     if: >-
       always() && github.event_name != 'pull_request' &&
       (needs.smoke.result == 'success' || needs.smoke.result == 'failure')
@@ -147,6 +184,11 @@ jobs:
         with:
           name: smoke
           path: smoke
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: install-*
+          path: smoke
+          merge-multiple: true
       - name: Replace the ci-screenshots branch
         working-directory: smoke
         env:

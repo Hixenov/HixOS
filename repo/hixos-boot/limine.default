@@ -1,0 +1,22 @@
+# Read by limine-mkinitcpio-hook and limine-snapper-sync.
+# All options: /etc/limine-entry-tool.conf and /etc/limine-snapper-sync.conf
+
+# These tools work on /boot only. The real ESP belongs to Windows and is written
+# by hixos-boot-deploy alone, so do not point ESP_PATH at it.
+ESP_PATH="/boot"
+BOOT_PATH="/boot"
+ENABLE_LIMINE_FALLBACK=no
+FIND_BOOTLOADERS=no
+ENABLE_UKI=no
+
+TARGET_OS_NAME="HixOS"
+BOOT_ORDER="linux, linux-lts, *, Snapshots"
+ENABLE_VERIFICATION=yes
+
+# The config hash is not enrolled: see docs/decisions.md in the HixOS repository
+ENABLE_ENROLL_LIMINE_CONFIG=no
+
+RESTORE_METHOD=replace
+SNAPPER_CONFIG_NAME="root"
+TERMINAL=ghostty
+TERMINAL_ARG="-e"

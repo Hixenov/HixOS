@@ -1,0 +1,127 @@
+#!/usr/bin/env bash
+# Put shim and the signed Limine on the EFI system partition (ESP).
+#
+# This is the only HixOS program that writes to the ESP, which usually belongs
+# to Windows. It writes to EFI/hixos only, and to EFI/BOOT only on an ESP that
+# HixOS does not share with anyone (FALLBACK=yes). The ESP is mounted just for
+# the time of the copy.
+set -euo pipefail
+
+config=/etc/hixos/boot.conf
+keys=/etc/hixos/secureboot
+shim=/usr/share/shim-signed
+limine=/usr/share/limine/BOOTX64.EFI
+label=HixOS
+loader='\EFI\hixos\shimx64.efi'
+
+die() { echo "hixos-boot-deploy: $*" >&2; exit 1; }
+usage() {
+    cat >&2 <<'USAGE'
+usage: hixos-boot-deploy             update the loader files on the ESP
+       hixos-boot-deploy --register  the same, and add the HixOS boot entry
+                                     if the firmware has lost it
+       hixos-boot-deploy --hook      for pacman: do nothing before installation
+USAGE
+    exit 2
+}
+
+register=no
+case "${1:-}" in
+    '') ;;
+    --register | --repair) register=yes ;;
+    --hook) [[ -e "$config" ]] || exit 0 ;;
+    *) usage ;;
+esac
+(( EUID == 0 )) || die "run as root"
+[[ -r "$config" ]] || die "$config is missing, this system was not set up by hixos-install"
+
+ESP_PARTUUID='' FALLBACK=no
+# shellcheck source=/dev/null
+source "$config"
+[[ "$ESP_PARTUUID" =~ ^[0-9a-fA-F-]{36}$ ]] || die "bad ESP_PARTUUID in $config"
+device=$(blkid -t "PARTUUID=$ESP_PARTUUID" -o device | head -n 1)
+[[ -b "$device" ]] || die "no partition with PARTUUID $ESP_PARTUUID, is the disk connected?"
+[[ "$(lsblk -dnro PARTTYPE "$device")" == c12a7328-f81f-11d2-ba4b-00a0c93ec93b ]] ||
+    die "$device is not an EFI system partition"
+
+# The key is created once, on this computer, and never leaves it
+if [[ ! -s "$keys/mok.key" ]]; then
+    install -d -m 700 "$keys"
+    (
+        umask 077
+        openssl req -new -x509 -newkey rsa:2048 -nodes -sha256 -days 7300 \
+            -subj "/CN=HixOS $(tr -d '\n' </etc/machine-id | cut -c 1-8) Machine Owner Key/" \
+            -keyout "$keys/mok.key" -out "$keys/mok.crt" 2>/dev/null
+        openssl x509 -in "$keys/mok.crt" -outform DER -out "$keys/mok.der"
+    )
+fi
+
+tmp=$(mktemp -d /run/hixos-boot.XXXXXX)
+cleanup() {
+    ! mountpoint -q "$tmp/esp" || umount "$tmp/esp"
+    rm -rf -- "$tmp/files"
+    rmdir -- "$tmp/esp" "$tmp" 2>/dev/null || true
+}
+trap cleanup EXIT
+mkdir "$tmp/files" "$tmp/esp"
+
+# A signature differs every time, so keep the signed file: an unchanged Limine
+# then means no write to the ESP at all
+cache=/var/lib/hixos/limine
+source_id=$(cat -- "$limine" "$keys/mok.crt" "$(command -v hixos-sign-limine)" | sha256sum | cut -d ' ' -f 1)
+if [[ "$(cat -- "$cache/source-id" 2>/dev/null)" != "$source_id" || ! -s "$cache/grubx64.efi" ]]; then
+    mkdir -p -- "$cache"
+    rm -f -- "$cache/source-id"
+    hixos-sign-limine "$limine" "$keys/mok.key" "$keys/mok.crt" "$cache/grubx64.efi"
+    echo "$source_id" >"$cache/source-id"
+fi
+sbverify --cert "$keys/mok.crt" "$cache/grubx64.efi" >/dev/null || die "the signed Limine does not verify"
+cp -- "$cache/grubx64.efi" "$tmp/files/"
+cp -- "$shim/shimx64.efi" "$shim/mmx64.efi" "$tmp/files/"
+
+mount -t vfat -o umask=0077 "$device" "$tmp/esp"
+esp=$tmp/esp
+
+# Limine looks at the ESP before /boot, so a config here would hide ours
+for path in EFI/hixos boot/limine boot limine .; do
+    [[ ! -e "$esp/$path/limine.conf" ]] || die "remove $path/limine.conf from the ESP first, it hides /boot/limine.conf"
+done
+
+targets=("$esp/EFI/hixos")
+[[ "$FALLBACK" != yes ]] || targets+=("$esp/EFI/BOOT")
+
+# New copies sit next to the old ones for a moment, so count them in full
+need=$(du -cb -- "$tmp"/files/*.efi | tail -n 1 | cut -f 1)
+need=$((need * ${#targets[@]} + 1048576))
+free=$(df --output=avail -B1 "$esp" | tail -n 1)
+(( free > need )) || die "not enough space on the ESP: need $((need / 1024)) KiB, free $((free / 1024)) KiB"
+
+put() { # file, target: replace only after a complete and verified copy
+    cmp -s -- "$1" "$2" && return 0
+    cp -- "$1" "$2.new"
+    sync -f "$2.new"
+    cmp -- "$1" "$2.new" || { rm -f -- "$2.new"; die "the copy of $2 is damaged"; }
+    mv -f -- "$2.new" "$2"
+    echo "hixos-boot-deploy: updated ${2#"$esp"/}"
+}
+for target in "${targets[@]}"; do
+    mkdir -p -- "$target"
+    put "$tmp/files/mmx64.efi" "$target/mmx64.efi"
+    put "$tmp/files/grubx64.efi" "$target/grubx64.efi"
+done
+put "$tmp/files/shimx64.efi" "$esp/EFI/hixos/shimx64.efi"
+[[ "$FALLBACK" != yes ]] || put "$tmp/files/shimx64.efi" "$esp/EFI/BOOT/BOOTX64.EFI"
+sync -f "$esp"
+
+if [[ "$register" == yes ]]; then
+    entries=$(efibootmgr)
+    if grep -iF -- "$ESP_PARTUUID" <<<"$entries" | grep -iF -- 'hixos' | grep -iF -- 'shimx64.efi' >/dev/null; then
+        echo "hixos-boot-deploy: the boot entry exists"
+    else
+        disk=/dev/$(lsblk -dnro PKNAME "$device")
+        part=$(cat "/sys/class/block/${device##*/}/partition")
+        efibootmgr --quiet --create --disk "$disk" --part "$part" --label "$label" --loader "$loader" --unicode
+        echo "hixos-boot-deploy: added the boot entry $label"
+    fi
+fi
+echo "hixos-boot-deploy: done"

@@ -1,5 +1,6 @@
 /work/
 /out/
+/pkg-cache/
 *.iso
 *.iso.sha256
 /.superpowers/

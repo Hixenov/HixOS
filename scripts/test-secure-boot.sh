@@ -33,8 +33,8 @@ for name in mok foreign; do
     openssl req -new -x509 -newkey rsa:2048 -nodes -sha256 -days 30 \
         -subj "/CN=HixOS test $name/" -keyout "$name.key" -out "$name.crt" 2>/dev/null
 done
-"$repo/installer/sign-limine.sh" "$limine" mok.key mok.crt good.efi
-"$repo/installer/sign-limine.sh" "$limine" foreign.key foreign.crt foreign.efi
+"$repo/repo/hixos-boot/hixos-sign-limine" "$limine" mok.key mok.crt good.efi
+"$repo/repo/hixos-boot/hixos-sign-limine" "$limine" foreign.key foreign.crt foreign.efi
 sbsign --key mok.key --cert mok.crt --output no-sbat.efi "$limine"
 objdump -h good.efi
 

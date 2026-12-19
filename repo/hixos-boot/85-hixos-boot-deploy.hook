@@ -1,0 +1,12 @@
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Package
+Target = limine
+Target = shim-signed-bin
+Target = hixos-boot
+
+[Action]
+Description = Updating the HixOS boot loader on the ESP...
+When = PostTransaction
+Exec = /usr/bin/hixos-boot-deploy --hook

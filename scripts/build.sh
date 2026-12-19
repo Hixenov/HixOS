@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Build the ISO. Needs Arch Linux, root and: archiso base-devel librsvg
+# Build the ISO. Needs Arch Linux, root and: archiso base-devel git gradle librsvg
+# PKG_CACHE: optional folder that keeps built AUR packages between runs.
 set -euo pipefail
 
 repo=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
@@ -17,19 +18,22 @@ command -v mkarchiso >/dev/null || die "mkarchiso not found, install archiso"
 
 mkdir -p -- "$out_dir" "$work_dir"
 
-# Our own packages come from a local repository
+# Our own packages come from a local repository. The ISO carries a copy of it,
+# because hixos-install needs these packages too.
 packages=()
 for pkgbuild in "$repo"/repo/*/PKGBUILD; do
-    name=$(basename -- "$(dirname -- "$pkgbuild")")
-    if grep -qxF "$name" "$repo/profile/packages.x86_64"; then packages+=("$name"); fi
+    packages+=("$(basename -- "$(dirname -- "$pkgbuild")")")
 done
 "$repo/scripts/build-packages.sh" "$work_dir/repo" "${packages[@]}"
+cp -a -- "$repo/profile" "$work_dir/profile"
+mkdir -p -- "$work_dir/profile/airootfs/opt"
+cp -a -- "$work_dir/repo" "$work_dir/profile/airootfs/opt/hixos-repo"
 {
     cat -- "$repo/profile/pacman.conf"
     printf '\n[hixos]\nSigLevel = Optional TrustAll\nServer = file://%s\n' "$work_dir/repo"
 } >"$work_dir/pacman.conf"
 
-mkarchiso -v -r -C "$work_dir/pacman.conf" -w "$work_dir/iso" -o "$out_dir" "$repo/profile"
+mkarchiso -v -r -C "$work_dir/pacman.conf" -w "$work_dir/iso" -o "$out_dir" "$work_dir/profile"
 
 cd "$out_dir"
 for iso in *.iso; do

@@ -1,0 +1,121 @@
+# shellcheck shell=bash
+# Shared code of the VM tests, sourced by test-vm.sh and test-install.sh.
+# Sets: code, vars, secure_code, accel, limit, tmp, agent_devices, user_prefix.
+# Uses: smoke_dir (screenshots), report (check results), qemu_pid.
+
+die() { echo "${0##*/}: $*" >&2; exit 1; }
+
+# Arch paths first, then Debian/Ubuntu
+code=''
+vars=''
+for pair in \
+    /usr/share/edk2/x64/OVMF_CODE.4m.fd:/usr/share/edk2/x64/OVMF_VARS.4m.fd \
+    /usr/share/OVMF/OVMF_CODE_4M.fd:/usr/share/OVMF/OVMF_VARS_4M.fd; do
+    if [[ -f "${pair%%:*}" && -f "${pair#*:}" ]]; then
+        code=${pair%%:*} vars=${pair#*:}
+        break
+    fi
+done
+[[ -n "$code" ]] || die "OVMF not found, install edk2-ovmf"
+# The build with Secure Boot support, Arch only
+secure_code=${code/CODE/CODE.secboot}
+
+if [[ -r /dev/kvm && -w /dev/kvm ]]; then
+    accel=(-accel kvm -cpu host)
+    limit=${SMOKE_TIMEOUT:-600}
+else
+    echo "${0##*/}: no access to /dev/kvm, using slow TCG emulation" >&2
+    accel=(-accel "tcg,thread=multi" -cpu max)
+    limit=${SMOKE_TIMEOUT:-2400}
+fi
+
+tmp=$(mktemp -d)
+qemu_pid=
+cleanup() {
+    [[ -z "$qemu_pid" ]] || kill "$qemu_pid" 2>/dev/null || true
+    rm -rf -- "$tmp"
+}
+trap cleanup EXIT
+cp -- "$vars" "$tmp/vars.fd"
+
+# Extra QEMU options for every automated test
+agent_devices=(-display none -monitor "unix:$tmp/monitor,server=on,wait=off"
+    -chardev "socket,id=agent,path=$tmp/agent,server=on,wait=off" -device virtio-serial
+    -device "virtserialport,chardev=agent,name=org.qemu.guest_agent.0")
+
+verify() { # name, expected, actual
+    if [[ "$3" == "$2" ]]; then echo "ok: $1 = $3"; else echo "FAIL: $1: expected '$2', got '$3'"; fi | tee -a "$report"
+}
+
+monitor() { socat - "UNIX-CONNECT:$tmp/monitor" >/dev/null; }
+screenshot() {
+    # Keep the monitor connected while QEMU writes the file
+    { echo "screendump $smoke_dir/$1.png -f png"; sleep 2; } | monitor
+    [[ -s "$smoke_dir/$1.png" ]] || echo "${0##*/}: no screenshot: $1" >&2
+}
+give_up() {
+    screenshot failed
+    die "$* (after $SECONDS s)"
+}
+keys() { # QEMU key names, one at a time
+    local key
+    for key in "$@"; do echo "sendkey $key 30"; sleep 0.15; done | monitor
+}
+type_text() { # lower-case Latin letters and spaces
+    local i char names=()
+    for (( i = 0; i < ${#1}; i++ )); do
+        char=${1:i:1}
+        [[ "$char" == ' ' ]] && char=spc
+        names+=("$char")
+    done
+    keys "${names[@]}"
+}
+
+# --- QEMU guest agent: one JSON object per line over a socket ---
+agent_request() { # json, seconds to wait
+    local line
+    printf '%s\n' "$1" >&"$agent_out" || return 1
+    IFS= read -r -t "$2" line <&"$agent_in" || return 1
+    printf '%s\n' "$line"
+}
+agent_connect() {
+    local id=1 line
+    if [[ -n "${agent_in:-}" ]]; then
+        # A previous VM: close its connection before the new one
+        exec {agent_in}<&- {agent_out}>&-
+        wait "$agent_pid" 2>/dev/null || true
+    fi
+    coproc AGENT { exec socat - "UNIX-CONNECT:$tmp/agent"; }
+    # Bash closes coproc descriptors in pipelines, plain copies stay open
+    exec {agent_in}<&"${AGENT[0]}" {agent_out}>&"${AGENT[1]}"
+    agent_pid=$AGENT_PID
+    until (( SECONDS >= limit )); do
+        kill -0 "$qemu_pid" 2>/dev/null || die "QEMU exited early"
+        id=$((id + 1))
+        # Old replies may still be queued, so read until the matching one
+        printf '{"execute":"guest-sync","arguments":{"id":%d}}\n' "$id" >&"$agent_out"
+        while IFS= read -r -t 2 line <&"$agent_in"; do
+            if [[ "$(jq -r '.return? // empty' <<<"$line" 2>/dev/null)" == "$id" ]]; then return 0; fi
+        done
+    done
+    return 1
+}
+# Run a shell script in the guest as root, print its output, return its status
+guest() {
+    local request pid status
+    request=$(jq -nc --arg script "$1" '{execute: "guest-exec", arguments:
+        {path: "/bin/bash", arg: ["-c", $script], "capture-output": true}}')
+    pid=$(agent_request "$request" 10 | jq -e '.return.pid') || return 125
+    while :; do
+        status=$(agent_request "{\"execute\":\"guest-exec-status\",\"arguments\":{\"pid\":$pid}}" 10) || return 125
+        [[ "$(jq -r '.return.exited' <<<"$status")" == true ]] && break
+        sleep 0.5
+    done
+    jq -r '.return["out-data"] // empty' <<<"$status" | base64 -d
+    jq -r '.return["err-data"] // empty' <<<"$status" | base64 -d >&2
+    return "$(jq -r '.return.exitcode // 1' <<<"$status")"
+}
+
+# Commands of the live user's session, for use inside guest scripts
+# shellcheck disable=SC2034
+user_prefix='runuser -u hixos -- env XDG_RUNTIME_DIR=/run/user/1000 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus'

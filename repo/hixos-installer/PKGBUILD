@@ -1,0 +1,20 @@
+# Maintainer: Hixenov <205503302+Hixenov@users.noreply.github.com>
+# The files live in installer/ at the root of the repository.
+
+pkgname='hixos-installer'
+pkgver='1.0.0'
+pkgrel='1'
+pkgdesc='HixOS installer, for the live image only'
+url='https://github.com/Hixenov/HixOS'
+arch=('any')
+license=('GPL-2.0-or-later')
+depends=('arch-install-scripts' 'archinstall' 'btrfs-progs' 'dosfstools' 'efibootmgr'
+	'jq' 'konsole' 'openssl' 'util-linux')
+
+package() {
+	local src="${startdir}/../../installer"
+	install -Dm755 "${src}/hixos-install" "${pkgdir}/usr/bin/hixos-install"
+	install -Dm755 "${src}/post-install.sh" "${pkgdir}/usr/share/hixos-installer/post-install.sh"
+	install -Dm644 "${src}/archinstall.json" "${pkgdir}/usr/share/hixos-installer/archinstall.json"
+	install -Dm644 "${src}/hixos-install.desktop" "${pkgdir}/usr/share/applications/hixos-install.desktop"
+}

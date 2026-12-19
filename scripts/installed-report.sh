@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# Runs inside the freshly installed test system as root, sent by test-install.sh
+set -uo pipefail
+export LC_ALL=C.UTF-8
+
+check() { # name, expected, actual
+    if [[ "$3" == "$2" ]]; then echo "ok: $1 = $3"; else echo "FAIL: $1: expected '$2', got '$3'"; fi
+}
+yes_if() { if "$@" >/dev/null 2>&1; then echo yes; else echo no; fi; }
+
+check os-release hixos "$(sed -n 's/^ID=//p' /etc/os-release)"
+check hostname hixos "$(</etc/hostname)"
+check timezone Asia/Yerevan "$(timedatectl show -P Timezone)"
+check language LANG=ru_RU.UTF-8 "$(grep ^LANG= /etc/locale.conf)"
+check locales 'en_US.utf8 ru_RU.utf8' "$(locale -a | grep -E '^(en_US|ru_RU)\.utf8$' | sort | xargs)"
+for unit in plasmalogin NetworkManager limine-snapper-sync snapper-cleanup.timer; do
+    check "$unit" active "$(systemctl is-active "$unit")"
+done
+check 'root subvolume' '/@' "$(findmnt -no FSROOT /)"
+check 'other subvolumes' '/@home /@log /@pkg' \
+    "$({ findmnt -no FSROOT /home; findmnt -no FSROOT /var/log; findmnt -no FSROOT /var/cache/pacman/pkg; } | xargs)"
+esp=$(sed -n 's/^ESP_PARTUUID=//p' /etc/hixos/boot.conf)
+check 'ESP is not mounted' '' "$(findmnt -no TARGET "PARTUUID=$esp")"
+check 'ESP is not in fstab' '' "$(grep -iE "$esp|/efi" /etc/fstab)"
+check 'both kernels in the menu' 2 "$(grep -cE '^ *//(linux|linux-lts)$' /boot/limine.conf)"
+check 'kernel hashes in the menu' yes "$(yes_if grep -E 'path: boot\(\):.*#[0-9a-f]{128}' /boot/limine.conf)"
+check 'Windows in the menu' yes "$(yes_if grep -x '/Windows' /boot/limine.conf)"
+check 'first boot entry' HixOS "$(efibootmgr | awk '/^BootOrder:/ {split($2, o, ",")} END {print o[1]}' |
+    xargs -I{} sh -c "efibootmgr | sed -nE 's/^Boot{}\*? ([^\t]*).*/\1/p'")"
+check 'snapper config' root "$(snapper --csvout list-configs --columns config | tail -n 1)"
+check 'the user is in wheel' yes "$(yes_if sh -c 'id -nG tester | grep -w wheel')"
+check 'no live user' no "$(yes_if id hixos)"
+check 'sudo asks for a password' no "$(yes_if runuser -u tester -- sudo -n true)"
+check 'no repository of the live image' no "$(yes_if grep -F '[hixos]' /etc/pacman.conf)"
+check 'terminal settings for the user' yes "$(yes_if test -s /home/tester/.config/fish/config.fish)"
+check 'nothing unsigned on /boot' '' "$(find /boot -iname '*.efi' | xargs)"
+check 'failed units' '' "$(systemctl --failed --plain --no-legend | awk '{print $1}' | xargs)"

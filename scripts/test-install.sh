@@ -1,0 +1,282 @@
+#!/usr/bin/env bash
+# Install HixOS next to a fake Windows in QEMU and check that Windows survives.
+# Works on image files only. Needs Arch Linux with: qemu-base edk2-ovmf socat jq
+# mtools dosfstools ntfsprogs gptfdisk edk2-shell virt-firmware
+set -euo pipefail
+
+usage() { echo "usage: ${0##*/} dualboot|second-disk <log-dir> <iso>" >&2; exit 2; }
+(( $# == 3 )) || usage
+scenario=$1
+[[ "$scenario" == dualboot || "$scenario" == second-disk ]] || usage
+mkdir -p -- "$2"
+smoke_dir=$(realpath -- "$2")
+iso=$(realpath -- "$3")
+report=$smoke_dir/report.txt
+: >"$report"
+
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+# shellcheck source=scripts/vm-lib.sh
+source "$here/vm-lib.sh"
+limit=${SMOKE_TIMEOUT:-3600}
+work=${WORK_DIR:-$tmp}
+mkdir -p -- "$work"
+windows=$work/windows.img
+linux=$work/linux.img
+mib=1048576
+SECONDS=0
+log() { echo "== [$SECONDS s] $*"; }
+
+# ---------- the fake Windows disk ----------
+# 1 ESP 100 MiB, 2 reserved, 3 NTFS, and on the same disk for dual boot: 4 and 5
+log "disks"
+make_windows_disk() {
+    local shell=/usr/share/edk2-shell/x64/Shell_Full.efi
+    truncate -s 100M "$work/esp.img"
+    mkfs.fat -F 32 -n SYSTEM "$work/esp.img" >/dev/null
+    mmd -i "$work/esp.img" ::/EFI ::/EFI/Microsoft ::/EFI/Microsoft/Boot ::/EFI/BOOT
+    # The EFI shell stands in for the Windows boot manager: it is easy to spot
+    mcopy -i "$work/esp.img" "$shell" ::/EFI/Microsoft/Boot/bootmgfw.efi
+    mcopy -i "$work/esp.img" "$shell" ::/EFI/BOOT/BOOTX64.EFI
+    head -c 30M /dev/urandom >"$work/BCD"
+    mcopy -i "$work/esp.img" "$work/BCD" ::/EFI/Microsoft/Boot/BCD
+    truncate -s 300M "$work/ntfs.img"
+    mkntfs --quiet --force --fast --label Windows "$work/ntfs.img"
+    ntfscp --quiet --force "$work/ntfs.img" "$work/BCD" pagefile.sys
+
+    truncate -s "$1" "$windows"
+    sgdisk -n 1:2048:+100M -t 1:ef00 -c 1:'EFI system partition' \
+        -n 2:0:+16M -t 2:0c01 -c 2:'Microsoft reserved partition' \
+        -n 3:0:+300M -t 3:0700 -c 3:'Basic data partition' "$windows" >/dev/null
+    dd if="$work/esp.img" of="$windows" bs=1M seek=1 conv=notrunc status=none
+    dd if="$work/ntfs.img" of="$windows" bs=1M seek=117 conv=notrunc status=none
+}
+if [[ "$scenario" == dualboot ]]; then
+    make_windows_disk 28G
+    sgdisk -n 4:0:+2G -t 4:8300 -n 5:0:0 -t 5:8300 "$windows" >/dev/null
+    disks=(-drive "if=virtio,format=raw,file=$windows")
+    root=vda5 boot=vda4 esp=vda1
+else
+    make_windows_disk 1G
+    truncate -s 28G "$linux"
+    sgdisk -n 1:2048:+300M -t 1:ef00 -n 2:0:+2G -t 2:8300 -n 3:0:0 -t 3:8300 "$linux" >/dev/null
+    disks=(-drive "if=virtio,format=raw,file=$windows" -drive "if=virtio,format=raw,file=$linux")
+    root=vdb3 boot=vdb2 esp=vdb1
+fi
+
+region() { dd if="$windows" bs=$mib skip="$1" count="$2" status=none; }
+partition_table() {
+    # Primary table in the first MiB, backup in the last 33 sectors
+    { region 0 1; tail -c $((33 * 512)) "$windows"; } | sha256sum | cut -d ' ' -f 1
+}
+esp_files() {
+    region 1 100 >"$work/esp-now.img"
+    rm -rf -- "$work/esp-now"
+    mkdir -- "$work/esp-now"
+    mcopy -s -i "$work/esp-now.img" ::/ "$work/esp-now/"
+    (cd "$work/esp-now" && find . -type f -exec sha256sum {} + | sort -k 2)
+}
+table_before=$(partition_table)
+ntfs_before=$(region 117 300 | sha256sum)
+esp_before=$(esp_files)
+disk_before=
+[[ "$scenario" == dualboot ]] || disk_before=$(sha256sum <"$windows")
+
+# ---------- running the VM ----------
+start_vm() { # name, extra QEMU options
+    local name=$1
+    shift
+    serial=$smoke_dir/$name-serial.log
+    : >"$serial"
+    qemu-system-x86_64 -name "hixos-$name" -machine q35,smm=on "${accel[@]}" -m 6144 -smp 4 \
+        -global driver=cfi.pflash01,property=secure,value=on \
+        -drive "if=pflash,format=raw,unit=0,readonly=on,file=$secure_code" \
+        -drive "if=pflash,format=raw,unit=1,file=$tmp/vars.fd" \
+        "${disks[@]}" -vga std -nic user,model=virtio-net-pci \
+        "${agent_devices[@]}" -serial "file:$serial" "$@" &
+    qemu_pid=$!
+    while [[ ! -S "$tmp/monitor" ]]; do sleep 0.2; done
+}
+stop_vm() {
+    guest 'systemctl poweroff' >/dev/null 2>&1 || true
+    local i
+    for (( i = 0; i < 90; i++ )); do
+        kill -0 "$qemu_pid" 2>/dev/null || break
+        sleep 1
+    done
+    if kill "$qemu_pid" 2>/dev/null; then echo "FAIL: the VM did not power off" | tee -a "$report"; fi
+    wait "$qemu_pid" 2>/dev/null || true
+    qemu_pid=
+    rm -f -- "$tmp/monitor" "$tmp/agent"
+}
+# Wait until the serial log has the pattern again, counted from an offset
+wait_serial() { # pattern, seconds, offset
+    local until=$((SECONDS + $2))
+    until tail -c "+$(($3 + 1))" "$serial" | grep -aqE "$1"; do
+        kill -0 "$qemu_pid" 2>/dev/null || return 1
+        (( SECONDS < until )) || return 1
+        sleep 0.5
+    done
+}
+wait_system() { # screenshot name: wait for a finished boot
+    agent_connect || give_up "the guest agent did not answer"
+    guest 'timeout 180 systemctl is-system-running --wait' >/dev/null 2>&1 || true
+    sleep 8
+    screenshot "$1"
+}
+run_installer() { # log name, answers line by line
+    local name=$1 answers status=0
+    shift
+    answers=$(printf '%s\n' "$@" | base64 -w 0)
+    guest "base64 -d <<<'$answers' | env HOME=/root TERM=xterm-256color LANG=ru_RU.UTF-8 HIXOS_EXTRA_PACKAGES=qemu-guest-agent hixos-install >/root/$name.log 2>&1" || status=$?
+    guest "cat /root/$name.log" >"$smoke_dir/$name.log"
+    return "$status"
+}
+expect_refusal() { # log name, text in the message, answers
+    local name=$1 text=$2 before after
+    shift 2
+    before=$(guest "$fingerprint")
+    if run_installer "$name" "$@"; then
+        echo "FAIL: $name: the installer went on" | tee -a "$report"
+    elif grep -qF -- "$text" "$smoke_dir/$name.log"; then
+        echo "ok: $name refused" | tee -a "$report"
+    else
+        echo "FAIL: $name: no '$text' in the message: $(tail -n 3 "$smoke_dir/$name.log" | xargs)" | tee -a "$report"
+    fi
+    after=$(guest "$fingerprint")
+    verify "$name left the disks alone" "$before" "$after"
+}
+# Start of every partition and all of the ESP and the partition tables
+# shellcheck disable=SC2016
+fingerprint='sync; for d in /dev/vd[a-z] /dev/vd[a-z][0-9]; do head -c 4M $d; done 2>/dev/null | sha256sum | cut -c 1-16; sha256sum </dev/vda1 | cut -c 1-16'
+
+log "live system"
+start_vm 1-live -cdrom "$iso"
+agent_connect || give_up "the live system did not start"
+guest 'systemctl is-system-running --wait' >/dev/null 2>&1 || true
+guest "efibootmgr --quiet --create --disk /dev/vda --part 1 --label 'Windows Boot Manager' --loader '\\EFI\\Microsoft\\Boot\\bootmgfw.efi' --unicode" ||
+    give_up "cannot add the Windows boot entry"
+
+user_answers=(tester 'correct horse' 'correct horse' '')
+if [[ "$scenario" == dualboot ]]; then
+    log "refusals"
+    expect_refusal refuse-no-bitlocker 'отменено' нет
+    expect_refusal refuse-esp-as-root 'форматировать его нельзя' да vda1
+    expect_refusal refuse-ntfs-as-root 'похоже на данные Windows' да vda3
+    expect_refusal refuse-reserved-as-boot 'служебный раздел Windows' да vda5 vda2
+    expect_refusal refuse-whole-disk 'не раздел' да vda
+    expect_refusal refuse-same-partition 'разные разделы' да vda5 vda5
+    expect_refusal refuse-wrong-name 'нужно было набрать' да vda5 vda4 vda1 "${user_answers[@]}" vda4
+    expect_refusal refuse-esp-write 'отменено' да vda5 vda4 vda1 "${user_answers[@]}" vda5 vda4 нет
+    guest 'mkdir -p /tmp/e && mount /dev/vda1 /tmp/e && fallocate -l $(($(df --output=avail -B1 /tmp/e | tail -n 1) - 5000000)) /tmp/e/filler && umount /tmp/e'
+    expect_refusal refuse-full-esp 'на ESP мало места' да vda5 vda4 vda1
+    guest 'mount /dev/vda1 /tmp/e && rm /tmp/e/filler && umount /tmp/e'
+fi
+
+log "installation"
+if [[ "$scenario" == dualboot ]]; then last=да; else last=$esp; fi
+if ! run_installer install да "$root" "$boot" "$esp" "${user_answers[@]}" "$root" "$boot" "$last"; then
+    tail -n 60 "$smoke_dir/install.log"
+    guest 'cat /var/log/archinstall/install.log' >"$smoke_dir/archinstall.log" 2>/dev/null || true
+    give_up "the installation failed"
+fi
+echo "ok: installation" | tee -a "$report"
+guest 'efibootmgr -v' >"$smoke_dir/efibootmgr.txt"
+stop_vm
+
+log "Windows after the installation"
+verify 'partition table of the Windows disk' "$table_before" "$(partition_table)"
+verify 'NTFS partition' "$ntfs_before" "$(region 117 300 | sha256sum)"
+esp_after=$(esp_files)
+if [[ "$scenario" == dualboot ]]; then
+    verify 'Windows files on the ESP' "$esp_before" "$(grep -v '  ./EFI/hixos/' <<<"$esp_after")"
+    verify 'new files on the ESP' 'grubx64.efi mmx64.efi shimx64.efi' \
+        "$(sed -n 's|.*  \./EFI/hixos/||p' <<<"$esp_after" | sort | xargs)"
+else
+    verify 'whole Windows disk' "$disk_before" "$(sha256sum <"$windows")"
+fi
+
+log "first boot"
+start_vm 2-first-boot
+wait_serial 'HixOS|Limine' 60 0 || true
+sleep 2
+screenshot 20-limine-menu
+wait_system 21-login-screen
+guest "$(<"$here/installed-report.sh")" | tee -a "$report"
+guest 'cat /boot/limine.conf' >"$smoke_dir/limine.conf"
+guest 'cat /etc/hixos/secureboot/mok.crt' >"$tmp/mok.crt"
+guest 'stat -c "%a %U" /etc/hixos/secureboot/mok.key' | { read -r mode; verify 'private key permissions' '600 root' "$mode"; }
+
+log "update of the kernel and Limine, then a removed package"
+guest 'pacman -Sy --noconfirm linux limine' >"$smoke_dir/update.log" 2>&1 || echo "FAIL: pacman update" | tee -a "$report"
+guest 'pacman -Rdd --noconfirm plasma-login-manager' >"$smoke_dir/break.log" 2>&1 || echo "FAIL: pacman remove" | tee -a "$report"
+sleep 20
+guest 'snapper --csvout list --columns number,type,description; limine-snapper-list || true' >"$smoke_dir/snapshots.txt" 2>&1 || true
+guest 'cat /boot/limine.conf' >"$smoke_dir/limine-after-update.conf"
+verify 'snapshots in the boot menu' yes "$(grep -q 'snapshot' "$smoke_dir/limine-after-update.conf" && echo yes || echo no)"
+stop_vm
+
+log "Secure Boot with the key of the installed system"
+virt-fw-vars --loglevel warning --inplace "$tmp/vars.fd" --enroll-microsoft --secure-boot \
+    --add-mok 605dab50-e046-4300-abb6-3dd810dd8b23 "$tmp/mok.crt"
+start_vm 3-secure-boot
+wait_system 30-broken-system
+secure_boot='od -An -tu1 -j4 -N1 /sys/firmware/efi/efivars/SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c | tr -d " "'
+verify 'Secure Boot is on' 1 "$(guest "$secure_boot")"
+verify 'the login manager is gone' no "$(guest '[ -e /usr/bin/plasmalogin ] && echo yes || echo no')"
+
+log "boot the snapshot from the menu"
+offset=$(stat -c %s "$serial")
+guest 'systemctl reboot' >/dev/null 2>&1 || true
+wait_serial 'shimx64|HixOS' 120 "$offset" || true
+sleep 3
+# linux → linux-lts → Snapshots, open it, skip the newest one (after the removal)
+keys down down ret
+sleep 1
+screenshot 31-snapshots-menu
+keys down down ret
+sleep 1
+keys down
+screenshot 32-snapshot-entry
+keys ret
+wait_system 33-in-snapshot
+guest 'cat /proc/cmdline; findmnt -no FSTYPE,SOURCE /; ls -l /usr/bin/plasmalogin' >"$smoke_dir/in-snapshot.txt" 2>&1 || true
+verify 'root is a writable layer over the snapshot' overlay "$(guest 'findmnt -no FSTYPE /')"
+verify 'the login manager is back in the snapshot' yes "$(guest '[ -e /usr/bin/plasmalogin ] && echo yes || echo no')"
+
+log "restore the snapshot"
+guest 'printf "y\ny\ny\ny\n" | timeout 300 limine-snapper-restore' >"$smoke_dir/restore.log" 2>&1 || true
+stop_vm
+start_vm 4-restored
+wait_system 40-restored
+verify 'root after the restore' btrfs "$(guest 'findmnt -no FSTYPE /')"
+verify 'the login manager after the restore' active "$(guest 'systemctl is-active plasmalogin')"
+verify 'Secure Boot after the restore' 1 "$(guest "$secure_boot")"
+stop_vm
+
+log "Windows from the menu"
+# The stand-in for Windows is not signed, so this part runs without Secure Boot
+virt-fw-vars --loglevel warning --inplace "$tmp/vars.fd" --set-false SecureBootEnable
+start_vm 5-windows
+wait_serial 'shimx64|HixOS' 60 0 || true
+sleep 3
+keys down down down
+screenshot 50-windows-entry
+keys ret
+if wait_serial 'UEFI Interactive Shell' 60 0; then
+    echo "ok: the Windows entry starts bootmgfw.efi" | tee -a "$report"
+else
+    echo "FAIL: the Windows entry did not start bootmgfw.efi" | tee -a "$report"
+fi
+screenshot 51-windows
+verify 'restart before Windows' yes "$(grep -acE 'starting Boot[0-9A-F]+ "Windows Boot Manager"' "$serial" | sed 's/^[1-9].*/yes/')"
+kill "$qemu_pid"
+wait "$qemu_pid" 2>/dev/null || true
+qemu_pid=
+
+log "Windows files at the end"
+verify 'partition table at the end' "$table_before" "$(partition_table)"
+verify 'NTFS partition at the end' "$ntfs_before" "$(region 117 300 | sha256sum)"
+verify 'Windows files on the ESP at the end' "$esp_before" "$(esp_files | grep -v '  ./EFI/hixos/')"
+
+! grep -q '^FAIL' "$report" || die "$(grep -c '^FAIL' "$report") check(s) failed"
+echo "test-install: all checks passed"

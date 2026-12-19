@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# Show the Secure Boot state, or queue the HixOS key for shim's MokManager.
+# The keys of the firmware (PK, KEK, db) are never touched.
+set -euo pipefail
+
+cert=/etc/hixos/secureboot/mok.der
+die() { echo "hixos-secureboot: $*" >&2; exit 1; }
+(( EUID == 0 )) || die "запусти через sudo"
+[[ -s "$cert" ]] || die "нет ключа $cert, сначала запусти hixos-boot-deploy"
+
+enrolled=no
+# --test-key says "already enrolled" and returns 1 for a known key
+if mokutil --test-key "$cert" 2>&1 | grep -F 'already enrolled' >/dev/null; then enrolled=yes; fi
+
+case "${1:-status}" in
+    status)
+        mokutil --sb-state || true
+        echo "Ключ HixOS добавлен в shim: $([[ $enrolled == yes ]] && echo да || echo нет)"
+        ;;
+    enroll)
+        if [[ $enrolled == yes ]]; then
+            echo "Ключ HixOS уже добавлен. Осталось включить Secure Boot в BIOS."
+            exit 0
+        fi
+        cat <<'TEXT'
+Перед изменением настроек загрузки подготовь Windows (PowerShell от администратора):
+  1. manage-bde -protectors -get C:                     сохрани ключ вне этого ПК
+  2. Suspend-BitLocker -MountPoint C: -RebootCount 0    приостанови защиту
+Если BitLocker выключен, достаточно убедиться в этом: manage-bde -status C:
+TEXT
+        read -r -p 'Готово? Напиши «да»: ' answer || answer=
+        [[ "$answer" == да ]] || die "отменено, ничего не изменилось"
+        echo "Придумай одноразовый пароль, он понадобится один раз после перезагрузки."
+        mokutil --import "$cert"
+        cat <<'TEXT'
+
+Дальше:
+  1. Перезагрузи ПК и выбери HixOS. Появится синий экран MokManager.
+  2. Enroll MOK → Continue → Yes → введи пароль → Reboot.
+  3. Включи Secure Boot в BIOS, если он выключен. Ключи в BIOS не меняй.
+  4. Запусти Windows и выполни: Resume-BitLocker -MountPoint C:
+TEXT
+        ;;
+    *)
+        echo "usage: hixos-secureboot [status|enroll]" >&2
+        exit 2
+        ;;
+esac

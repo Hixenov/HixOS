@@ -1,0 +1,15 @@
+{
+    "bootloader_config": { "bootloader": "No bootloader", "uki": false, "removable": false },
+    "disk_config": { "config_type": "pre_mounted_config", "mountpoint": "/mnt" },
+    "hostname": "hixos",
+    "kernels": ["linux", "linux-lts"],
+    "locale_config": { "kb_layout": "", "sys_enc": "UTF-8", "sys_lang": "ru_RU" },
+    "ntp": true,
+    "packages": [
+        "amd-ucode", "btrfs-progs", "git", "hixos-desktop", "intel-ucode", "linux-firmware",
+        "man-db", "nano", "ntfsprogs", "pacman-contrib", "sof-firmware", "terminus-font", "usbutils"
+    ],
+    "services": ["bluetooth", "NetworkManager", "plasmalogin", "systemd-resolved"],
+    "swap": { "enabled": true, "algorithm": "zstd" },
+    "timezone": "Asia/Yerevan"
+}

@@ -1,0 +1,29 @@
+# Maintainer: Hixenov <205503302+Hixenov@users.noreply.github.com>
+
+pkgname='hixos-boot'
+pkgver='1.0.0'
+pkgrel='1'
+pkgdesc='HixOS boot chain: shim, signed Limine, snapshot entries'
+url='https://github.com/Hixenov/HixOS'
+arch=('any')
+license=('GPL-2.0-or-later')
+depends=(
+	'bash' 'binutils' 'btrfs-progs' 'efibootmgr' 'inotify-tools' 'limine'
+	'limine-mkinitcpio-hook' 'limine-snapper-sync' 'mkinitcpio' 'mokutil' 'openssl'
+	'sbsigntools' 'shim-signed-bin' 'snap-pac' 'snapper' 'util-linux'
+)
+backup=('etc/default/limine' 'etc/mkinitcpio.conf.d/hixos.conf')
+source=('hixos-boot-deploy' 'hixos-secureboot' 'hixos-sign-limine'
+	'85-hixos-boot-deploy.hook' 'limine.default' 'mkinitcpio.conf')
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
+
+package() {
+	install -Dm755 -t "${pkgdir}/usr/bin/" hixos-boot-deploy hixos-secureboot hixos-sign-limine
+	install -Dm644 -t "${pkgdir}/usr/share/libalpm/hooks/" 85-hixos-boot-deploy.hook
+	install -Dm644 limine.default "${pkgdir}/etc/default/limine"
+	install -Dm644 mkinitcpio.conf "${pkgdir}/etc/mkinitcpio.conf.d/hixos.conf"
+
+	# limine-mkinitcpio-hook would deploy an unsigned Limine on its own
+	install -dm755 "${pkgdir}/etc/pacman.d/hooks"
+	ln -s /dev/null "${pkgdir}/etc/pacman.d/hooks/80-limine-efi-deploy.hook"
+}

@@ -5,5 +5,5 @@
   Keyboard:  loadkeys ru
   SSH:       set a password with passwd, then systemctl start sshd
 
-  There is no HixOS installer yet. Do not install from this image.
+  Install:   hixos-install
 

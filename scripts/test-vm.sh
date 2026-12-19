@@ -15,7 +15,6 @@ environment: VM_MEM (MiB, default 4096), VM_CPUS (default 4),
 USAGE
     exit 2
 }
-die() { echo "test-vm: $*" >&2; exit 1; }
 
 smoke_dir=
 if [[ "${1:-}" == --smoke ]]; then
@@ -26,38 +25,11 @@ if [[ "${1:-}" == --smoke ]]; then
 fi
 (( $# == 1 )) || usage
 iso=$(realpath -- "$1")
-[[ -f "$iso" ]] || die "no such file: $1"
+[[ -f "$iso" ]] || { echo "test-vm: no such file: $1" >&2; exit 1; }
 
-# Arch paths first, then Debian/Ubuntu
-code=''
-vars=''
-for pair in \
-    /usr/share/edk2/x64/OVMF_CODE.4m.fd:/usr/share/edk2/x64/OVMF_VARS.4m.fd \
-    /usr/share/OVMF/OVMF_CODE_4M.fd:/usr/share/OVMF/OVMF_VARS_4M.fd; do
-    if [[ -f "${pair%%:*}" && -f "${pair#*:}" ]]; then
-        code=${pair%%:*} vars=${pair#*:}
-        break
-    fi
-done
-[[ -n "$code" ]] || die "OVMF not found, install edk2-ovmf"
-
-if [[ -r /dev/kvm && -w /dev/kvm ]]; then
-    accel=(-accel kvm -cpu host)
-    limit=${SMOKE_TIMEOUT:-600}
-else
-    echo "test-vm: no access to /dev/kvm, using slow TCG emulation" >&2
-    accel=(-accel "tcg,thread=multi" -cpu max)
-    limit=${SMOKE_TIMEOUT:-2400}
-fi
-
-tmp=$(mktemp -d)
-qemu_pid=
-cleanup() {
-    [[ -z "$qemu_pid" ]] || kill "$qemu_pid" 2>/dev/null || true
-    rm -rf -- "$tmp"
-}
-trap cleanup EXIT
-cp -- "$vars" "$tmp/vars.fd"
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+# shellcheck source=scripts/vm-lib.sh
+source "$here/vm-lib.sh"
 
 qemu=(qemu-system-x86_64 -name hixos-test -machine q35 "${accel[@]}"
     -m "${VM_MEM:-4096}" -smp "${VM_CPUS:-4}"
@@ -73,82 +45,11 @@ fi
 for tool in socat jq; do
     command -v "$tool" >/dev/null || die "$tool not found"
 done
-here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 serial=$smoke_dir/serial.log
 report=$smoke_dir/report.txt
 : >"$serial"
-"${qemu[@]}" -display none -serial "file:$serial" \
-    -monitor "unix:$tmp/monitor,server=on,wait=off" \
-    -chardev "socket,id=agent,path=$tmp/agent,server=on,wait=off" -device virtio-serial \
-    -device virtserialport,chardev=agent,name=org.qemu.guest_agent.0 &
+"${qemu[@]}" "${agent_devices[@]}" -serial "file:$serial" &
 qemu_pid=$!
-
-monitor() { socat - "UNIX-CONNECT:$tmp/monitor" >/dev/null; }
-screenshot() {
-    # Keep the monitor connected while QEMU writes the file
-    { echo "screendump $smoke_dir/$1.png -f png"; sleep 2; } | monitor
-    [[ -s "$smoke_dir/$1.png" ]] || echo "test-vm: no screenshot: $1" >&2
-}
-give_up() {
-    screenshot failed
-    die "$* (after $SECONDS s)"
-}
-keys() { # QEMU key names, one at a time
-    local key
-    for key in "$@"; do echo "sendkey $key 30"; sleep 0.15; done | monitor
-}
-type_text() { # lower-case Latin letters and spaces
-    local i char names=()
-    for (( i = 0; i < ${#1}; i++ )); do
-        char=${1:i:1}
-        [[ "$char" == ' ' ]] && char=spc
-        names+=("$char")
-    done
-    keys "${names[@]}"
-}
-
-# --- QEMU guest agent: one JSON object per line over a socket ---
-agent_request() { # json, seconds to wait
-    local line
-    printf '%s\n' "$1" >&"$agent_out" || return 1
-    IFS= read -r -t "$2" line <&"$agent_in" || return 1
-    printf '%s\n' "$line"
-}
-agent_connect() {
-    local id=1 line
-    coproc AGENT { exec socat - "UNIX-CONNECT:$tmp/agent"; }
-    # Bash closes coproc descriptors in pipelines, plain copies stay open
-    exec {agent_in}<&"${AGENT[0]}" {agent_out}>&"${AGENT[1]}"
-    until (( SECONDS >= limit )); do
-        kill -0 "$qemu_pid" 2>/dev/null || die "QEMU exited early"
-        id=$((id + 1))
-        # Old replies may still be queued, so read until the matching one
-        printf '{"execute":"guest-sync","arguments":{"id":%d}}\n' "$id" >&"$agent_out"
-        while IFS= read -r -t 2 line <&"$agent_in"; do
-            if [[ "$(jq -r '.return? // empty' <<<"$line" 2>/dev/null)" == "$id" ]]; then return 0; fi
-        done
-    done
-    return 1
-}
-# Run a shell script in the guest as root, print its output, return its status
-guest() {
-    local request pid status
-    request=$(jq -nc --arg script "$1" '{execute: "guest-exec", arguments:
-        {path: "/bin/bash", arg: ["-c", $script], "capture-output": true}}')
-    pid=$(agent_request "$request" 10 | jq -e '.return.pid') || return 125
-    while :; do
-        status=$(agent_request "{\"execute\":\"guest-exec-status\",\"arguments\":{\"pid\":$pid}}" 10) || return 125
-        [[ "$(jq -r '.return.exited' <<<"$status")" == true ]] && break
-        sleep 0.5
-    done
-    jq -r '.return["out-data"] // empty' <<<"$status" | base64 -d
-    jq -r '.return["err-data"] // empty' <<<"$status" | base64 -d >&2
-    return "$(jq -r '.return.exitcode // 1' <<<"$status")"
-}
-verify() { # name, expected, actual
-    if [[ "$3" == "$2" ]]; then echo "ok: $1 = $3"; else echo "FAIL: $1: expected '$2', got '$3'"; fi | tee -a "$report"
-}
-user_prefix='runuser -u hixos -- env XDG_RUNTIME_DIR=/run/user/1000 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus'
 
 # OVMF mirrors the boot menu to the serial port
 SECONDS=0

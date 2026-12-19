@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Install HixOS
+Name[ru]=Установить HixOS
+Icon=hixos-logo
+Exec=konsole --hold -e sudo hixos-install
+Categories=System;
