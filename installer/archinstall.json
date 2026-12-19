@@ -7,7 +7,9 @@
     "ntp": true,
     "packages": [
         "amd-ucode", "btrfs-progs", "git", "hixos-desktop", "intel-ucode", "linux-firmware",
-        "man-db", "nano", "ntfsprogs", "pacman-contrib", "sof-firmware", "terminus-font", "usbutils"
+        "man-db", "nano", "noto-fonts-emoji", "ntfsprogs", "pacman-contrib", "pipewire-jack",
+        "qt6-multimedia-ffmpeg", "sof-firmware", "terminus-font", "tesseract-data-eng",
+        "tesseract-data-hye", "tesseract-data-rus", "usbutils"
     ],
     "services": ["bluetooth", "NetworkManager", "plasmalogin", "systemd-resolved"],
     "swap": { "enabled": true, "algorithm": "zstd" },

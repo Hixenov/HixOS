@@ -63,6 +63,15 @@ memtest86+-efi
 # Virtual machines
 qemu-guest-agent
 
+# Dependencies with several providers. pacman would pick the first one, such as
+# jack2, which conflicts with PipeWire. Keep in step with archinstall.json.
+noto-fonts-emoji
+pipewire-jack
+qt6-multimedia-ffmpeg
+tesseract-data-eng
+tesseract-data-hye
+tesseract-data-rus
+
 # HixOS packages, built from repo/
 hixos-desktop
 hixos-installer
