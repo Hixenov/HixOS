@@ -1,0 +1,9 @@
+NAME="HixOS"
+PRETTY_NAME="HixOS"
+ID=hixos
+ID_LIKE=arch
+BUILD_ID=rolling
+ANSI_COLOR="38;2;138;131;120"
+HOME_URL="https://github.com/Hixenov/HixOS"
+DOCUMENTATION_URL="https://wiki.archlinux.org/"
+BUG_REPORT_URL="https://github.com/Hixenov/HixOS/issues"

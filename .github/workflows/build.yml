@@ -92,8 +92,18 @@ jobs:
           path: out
       - name: Verify the checksum
         run: cd out && sha256sum -c -- *.sha256
-      - name: Boot the ISO
-        run: scripts/test-vm.sh --smoke smoke out/*.iso
+      - name: Boot the default entry
+        run: scripts/test-vm.sh --smoke smoke/default out/*.iso
+      - name: Boot with nomodeset
+        env:
+          SMOKE_ENTRY: 1
+          SMOKE_EXPECT: ' nomodeset( |$)'
+        run: scripts/test-vm.sh --smoke smoke/nomodeset out/*.iso
+      - name: Boot linux-lts
+        env:
+          SMOKE_ENTRY: 2
+          SMOKE_EXPECT: '-lts'
+        run: scripts/test-vm.sh --smoke smoke/lts out/*.iso
       - name: Describe the run
         if: always()
         run: |

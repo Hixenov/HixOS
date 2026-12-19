@@ -1,0 +1,14 @@
+# remove from airootfs!
+# /usr/lib/os-release belongs to the filesystem package, so a copy in airootfs
+# would be a file conflict. Replace it after that package is installed.
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Package
+Target = filesystem
+
+[Action]
+Description = Installing the HixOS os-release...
+When = PostTransaction
+Depends = coreutils
+Exec = /usr/bin/install -Dm644 /usr/local/share/hixos/os-release /usr/lib/os-release

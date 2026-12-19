@@ -8,7 +8,9 @@ usage: test-vm.sh <iso>                 open the VM in a window
        test-vm.sh --smoke <dir> <iso>   no window: wait for a root shell, then
                                         save screenshots and the serial log
 environment: VM_MEM (MiB, default 4096), VM_CPUS (default 2),
-             SMOKE_TIMEOUT (seconds, default 600 with KVM, 2400 without)
+             SMOKE_TIMEOUT (seconds, default 600 with KVM, 2400 without),
+             SMOKE_ENTRY (boot menu entry, default 0 = first),
+             SMOKE_EXPECT (regex that the kernel version or command line must match)
 USAGE
     exit 2
 }
@@ -117,17 +119,20 @@ wait_for() { # pattern, deadline in $SECONDS
 # OVMF mirrors the boot menu to the serial port. The ISO itself has no serial
 # console, so a typed command writes there to prove that a root shell works.
 SECONDS=0
-if ! wait_for 'install medium' "$limit"; then
+if ! wait_for 'HixOS' "$limit"; then
     screenshot failed
     die "boot menu did not appear within $limit s"
 fi
 echo "test-vm: boot menu after $SECONDS s"
+for (( i = 0; i < ${SMOKE_ENTRY:-0}; i++ )); do
+    { echo "sendkey down"; sleep 0.5; } | monitor
+done
 screenshot 01-boot-menu
 echo "sendkey ret" | monitor
 
 # No ^ in the pattern: the live zsh would expand it as a glob. The first echo
 # ends the line that the boot menu left open.
-probe='echo >/dev/ttyS0; grep ID= /etc/os-release >/dev/ttyS0; uname -r >/dev/ttyS0; echo SMOKE-OK >/dev/ttyS0'
+probe='echo >/dev/ttyS0; grep ID= /etc/os-release >/dev/ttyS0; uname -r >/dev/ttyS0; cat /proc/cmdline >/dev/ttyS0; echo SMOKE-OK >/dev/ttyS0'
 sleep 15
 until wait_for '^SMOKE-OK' $((SECONDS + 10)); do
     if (( SECONDS >= limit )); then
@@ -140,5 +145,7 @@ done
 echo "test-vm: root shell after $SECONDS s"
 sleep 2
 screenshot 02-root-shell
-grep -aE '^ID=' "$serial" || die "os-release was not read"
-grep -aE '^[0-9]+\.[0-9]+' "$serial" || die "kernel version was not read"
+grep -aE '^ID=hixos' "$serial" || die "os-release does not say ID=hixos"
+report=$(grep -aE '^[0-9]+\.[0-9]+|archisobasedir=' "$serial") || die "kernel version was not read"
+echo "$report"
+grep -qE -e "${SMOKE_EXPECT:-.}" <<<"$report" || die "no match for: $SMOKE_EXPECT"
