@@ -22,7 +22,7 @@ chmod 755 "$tmp"
 for name in "$@"; do
     [[ -f "$repo/repo/$name/PKGBUILD" ]] || { echo "build-packages: no such package: $name" >&2; exit 1; }
     # The cache key is the content of the package folder
-    key=$(cat -- "$repo/repo/$name"/* | sha256sum | cut -c 1-16)
+    key=$(find "$repo/repo/$name" -type f -print0 | sort -z | xargs -0 cat -- | sha256sum | cut -c 1-16)
     if [[ -n "${PKG_CACHE:-}" && "$name" != hixos-* ]] &&
         compgen -G "$PKG_CACHE/$key/*.pkg.tar.zst" >/dev/null; then
         echo "build-packages: $name from the cache"
