@@ -63,18 +63,27 @@ check_format_target() { # device, minimum size
 }
 
 holders() { # processes that use the new system: "pid name"
-    local dir link path
+    local dir link path found
+    local -a args
     for dir in /proc/[0-9]*; do
+        found=no
         for link in "$dir/root" "$dir/cwd" "$dir/exe" "$dir"/fd/*; do
             path=$(readlink -- "$link" 2>/dev/null) || continue
-            if [[ "$path" == "$target" || "$path" == "$target"/* ]]; then
-                echo "${dir#/proc/} $(cat -- "$dir/comm" 2>/dev/null)"
-                break
-            fi
+            if [[ "$path" == "$target" || "$path" == "$target"/* ]]; then found=yes; break; fi
         done
+        # A bound socket keeps the file system busy too, but shows no path.
+        # gpg-agent of pacman is such a case, its home folder is an argument.
+        if [[ $found == no ]]; then
+            args=()
+            mapfile -d '' -t args 2>/dev/null <"$dir/cmdline" || true
+            for path in "${args[@]}"; do
+                if [[ "$path" == "$target"/* ]]; then found=yes; break; fi
+            done
+        fi
+        if [[ $found == yes ]]; then echo "${dir#/proc/} $(cat -- "$dir/comm" 2>/dev/null)"; fi
     done
 }
-release_target() { # stop leftovers of the installation, such as gpg-agent, and unmount
+release_target() { # stop leftovers of the installation and unmount
     local i pid name
     sync -f "$target"
     for (( i = 0; i < 10; i++ )); do
@@ -85,7 +94,12 @@ release_target() { # stop leftovers of the installation, such as gpg-agent, and 
         sleep 1
         if umount -R "$target" 2>/dev/null; then return 0; fi
     done
-    umount -R "$target"
+    # Everything is written already, so this is no reason to call the
+    # installation failed. The file system goes away at the restart.
+    echo "раздел ещё занят, он отключится при перезагрузке"
+    grep -F "$target/" /proc/net/unix || true
+    sync
+    umount -R --lazy "$target"
 }
 
 (( EUID == 0 )) || { echo "Запусти через sudo: sudo hixos-install" >&2; exit 1; }
