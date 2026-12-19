@@ -1,0 +1,25 @@
+# HixOS
+
+Дистрибутив на базе Arch Linux для игр, разработки и трейдинга. Собирается через [archiso](https://wiki.archlinux.org/title/Archiso).
+
+**Состояние: фаза 0.** Пока собирается неизменённый профиль releng из archiso 92, то есть обычный установочный образ Arch. Ставить HixOS ещё рано.
+
+- План по фазам: [docs/superpowers/plans/2026-12-19-hixos.md](docs/superpowers/plans/2026-12-19-hixos.md)
+- Решения: [docs/decisions.md](docs/decisions.md)
+- Тесты на игровом ПК: [docs/testing-on-gaming-pc.md](docs/testing-on-gaming-pc.md)
+- Проверки на железе: [docs/hardware-checklist.md](docs/hardware-checklist.md)
+
+## Сборка
+
+ISO собирает GitHub Actions при каждом push с изменениями не только в `*.md`. Готовый образ лежит в артефакте `iso` 3 дня:
+
+```
+gh run download <run-id> --repo Hixenov/HixOS --name iso
+sha256sum -c *.iso.sha256
+```
+
+Вручную, на Arch Linux с правами root и пакетом `archiso`: `./scripts/build.sh`.
+
+## Скриншоты последней загрузки
+
+Ветка [ci-screenshots](https://github.com/Hixenov/HixOS/tree/ci-screenshots). Коммит, к которому они относятся, записан в `RUN.txt`.

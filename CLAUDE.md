@@ -27,18 +27,36 @@ docs/hardware-checklist.md  проверки на реальном ПК с live-
 ```
 
 ## Команды (обновляй, когда меняются)
-- Сборка: `./scripts/build.sh` → `out/hixos-*.iso`
-- Тест в VM: `./scripts/test-vm.sh out/<iso>` — QEMU + OVMF; без KVM работает в режиме TCG
-- Скриншот VM: QEMU monitor `screendump` → PNG, затем открой и посмотри сам
-- Проверка пакета перед добавлением: `pacman -Si <pkg>` (в контейнере сборки)
+- Сборка: push в репозиторий → workflow `build` в GitHub Actions → артефакт `iso`. Скрипт `./scripts/build.sh` вызывает CI, вручную он работает только на Arch от root
+- Ход сборки: `gh run watch <id> --exit-status`
+- Скриншоты загрузки: ветка `ci-screenshots`, команды в разделе «Скриншоты из CI». Открой и посмотри сам
+- Тест в VM на игровом ПК: `./scripts/test-vm.sh out/<iso>` — QEMU + OVMF; с `--smoke <dir>` без окна, сохраняет скриншоты и лог
+- Проверка прав, симлинков и CRLF: `./scripts/check-modes.sh`. Симлинк с ноутбука: `./scripts/git-symlink.sh <путь> <цель>`
+- Проверка пакетов: `pacman -Si` для всего списка выполняет задание `lint`
 
 ## Среда сборки
 - mkarchiso нужны Arch и root. Если хост не Arch, сборка идёт в контейнере `archlinux:latest` с `--privileged` или в WSL2 Arch.
 - Рабочая папка сборки (work/) должна лежать на Linux-ФС, не на NTFS.
 - Если нужен sudo-пароль или установка чего-то на хост, не обходи это: дай мне готовую команду, я выполню её сам.
 
+## Где работаем
+- **Ноутбук (Windows, репозиторий на exFAT)**: основное место правок. ISO здесь не собираем. Права и симлинки на диске не хранятся, они живут в индексе git: новому скрипту нужен `git update-index --chmod=+x`.
+- **GitHub Actions**: сборка, пакеты, smoke-тест.
+- **Игровой ПК**: установка, дуалбут и Secure Boot, см. `docs/testing-on-gaming-pc.md`.
+- **Облачная сессия**: по желанию, правила ниже.
+
+## Скриншоты из CI
+Smoke-тест кладёт скриншоты последнего запуска в orphan-ветку `ci-screenshots`, CI перезаписывает её через force-push:
+```
+git fetch origin +ci-screenshots:refs/remotes/origin/ci-screenshots
+git ls-tree -r --name-only origin/ci-screenshots
+git show origin/ci-screenshots:RUN.txt
+git show origin/ci-screenshots:<file>.png > <папка вне репозитория>/<file>.png
+```
+Сначала сверь SHA в `RUN.txt` со своим коммитом, иначе скриншот может быть от другого запуска. Сам в эту ветку не пушь.
+
 ## Облачная сессия
-Основное место работы: сессия Claude Code в облаке с клоном `Hixenov/HixOS`.
+Сессия Claude Code в облаке с клоном `Hixenov/HixOS`.
 
 **Первым делом в каждой сессии.** По умолчанию git там настроен как `Claude <noreply@anthropic.com>`:
 ```
@@ -59,14 +77,7 @@ gh api repos/Hixenov/HixOS/actions/runs
 gh api repos/Hixenov/HixOS/actions/runs/<id>/jobs
 ```
 
-**Скриншоты.** Артефакты Actions отсюда не скачиваются: они лежат на `productionresultssa*.blob.core.windows.net`. Smoke-тест кладёт скриншоты последнего запуска в orphan-ветку `ci-screenshots`, CI перезаписывает её через force-push:
-```
-git fetch origin +ci-screenshots:refs/remotes/origin/ci-screenshots
-git ls-tree -r --name-only origin/ci-screenshots
-git show origin/ci-screenshots:RUN.txt
-git show origin/ci-screenshots:<file>.png > /tmp/<file>.png
-```
-Сначала сверь SHA в `RUN.txt` со своим коммитом, иначе скриншот может быть от другого запуска. Сам в эту ветку не пушь. `upload-artifact` остаётся для скачивания вручную.
+**Скриншоты.** Бери их из ветки `ci-screenshots`. Артефакты Actions отсюда не скачиваются: они лежат на `productionresultssa*.blob.core.windows.net`. `upload-artifact` остаётся для скачивания вручную.
 
 **Доступ в сеть:** `archlinux.org`, `aur.archlinux.org`, `geo.mirror.pkgbuild.com`, `github.com`.
 
@@ -82,7 +93,7 @@ git show origin/ci-screenshots:<file>.png > /tmp/<file>.png
 
 ## Как работаем
 1. Большие изменения начинаются с плана. Жди моего «ок».
-2. Цикл каждой фазы: сборка → загрузка в QEMU → скриншот → посмотреть → коммит → короткий отчёт (что сделано, как проверено, что дальше).
+2. Цикл каждой фазы: коммит → push → сборка и загрузка в QEMU в CI → посмотреть скриншот → короткий отчёт (что сделано, как проверено, что дальше).
 3. «Готово» говори только с доказательствами: лог сборки, скриншот, вывод команды.
 4. Всё, что в VM не проверить (NVIDIA, Steam/CS2, Secure Boot на железе, TradingView MCP), записывай в `docs/hardware-checklist.md`.
 5. Каждое заметное решение — одной строкой в `docs/decisions.md`.
@@ -92,7 +103,7 @@ git show origin/ci-screenshots:<file>.png > /tmp/<file>.png
 - База: Arch Linux + archiso. В os-release: `ID=hixos`, `ID_LIKE=arch`.
 - Рабочий стол: KDE Plasma 6 на Wayland, плюс KDE Connect (телефон Samsung Galaxy).
 - ФС и откат: Btrfs + snapper + snap-pac, загрузка в снапшоты из меню. Запасное ядро — linux-lts.
-- Загрузчик: решение не принято, выбрать и обосновать. Условия: дуалбут, Secure Boot через sbctl с ключами Microsoft, загрузка в снапшоты, ESP от Windows часто всего 100 МБ.
+- Загрузчик: Limine через shim + MOK, ключи прошивки не меняем. Файлы в `EFI/hixos/` на ESP Windows, ядра и `limine.conf` на FAT32 4 ГиБ. Запасной вариант `sbctl` только после отдельного «ок». Подробности в плане и `docs/decisions.md`.
 - NVIDIA: только open kernel modules (для RTX 50 обязательны). Актуальные пакеты и параметры — по ArchWiki.
 - Игры: Steam (multilib), gamemode, MangoHud, gamescope, ProtonUp-Qt. CS2 запускается нативно, не через Proton.
 - Разработка: base-devel, rustup, git, github-cli, Docker, Node.js, Claude Code (официальный установщик).
