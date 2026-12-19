@@ -145,7 +145,8 @@ done
 echo "test-vm: root shell after $SECONDS s"
 sleep 2
 screenshot 02-root-shell
-grep -aE '^ID=hixos' "$serial" || die "os-release does not say ID=hixos"
-report=$(grep -aE '^[0-9]+\.[0-9]+|archisobasedir=' "$serial") || die "kernel version was not read"
+# The serial line discipline ends lines with CR LF
+report=$(tr -d '\r' <"$serial" | grep -aE '^ID=|^[0-9]+\.[0-9]+|archisobasedir=') || die "the guest sent no report"
 echo "$report"
+grep -qx 'ID=hixos' <<<"$report" || die "os-release does not say ID=hixos"
 grep -qE -e "${SMOKE_EXPECT:-.}" <<<"$report" || die "no match for: $SMOKE_EXPECT"
