@@ -62,6 +62,32 @@ check_format_target() { # device, minimum size
         die "$1 слишком мал, нужно не меньше $(($2 / 1024 ** 3)) ГиБ"
 }
 
+holders() { # processes that use the new system: "pid name"
+    local dir link path
+    for dir in /proc/[0-9]*; do
+        for link in "$dir/root" "$dir/cwd" "$dir/exe" "$dir"/fd/*; do
+            path=$(readlink -- "$link" 2>/dev/null) || continue
+            if [[ "$path" == "$target" || "$path" == "$target"/* ]]; then
+                echo "${dir#/proc/} $(cat -- "$dir/comm" 2>/dev/null)"
+                break
+            fi
+        done
+    done
+}
+release_target() { # stop leftovers of the installation, such as gpg-agent, and unmount
+    local i pid name
+    sync -f "$target"
+    for (( i = 0; i < 10; i++ )); do
+        while read -r pid name; do
+            echo "останавливаю $name ($pid)"
+            kill -- "$pid" 2>/dev/null || true
+        done < <(holders)
+        sleep 1
+        if umount -R "$target" 2>/dev/null; then return 0; fi
+    done
+    umount -R "$target"
+}
+
 (( EUID == 0 )) || { echo "Запусти через sudo: sudo hixos-install" >&2; exit 1; }
 [[ -d /sys/firmware/efi/efivars ]] || die "система загружена не через UEFI"
 [[ -d /run/archiso ]] || die "установщик работает только в live-образе HixOS"
@@ -191,7 +217,7 @@ failed() {
     echo >&2
     echo "Установка прервалась. Разделы системы и /boot уже отформатированы." >&2
     echo "Windows и её файлы не изменены. Журнал: /var/log/archinstall/install.log" >&2
-    umount -R "$target" 2>/dev/null || true
+    if mountpoint -q "$target"; then release_target || true; fi
     cleanup
 }
 trap failed EXIT
@@ -237,7 +263,7 @@ rm -f -- "$tmp/creds.json"
 "$share/post-install.sh" "$target" "$(blkid -s UUID -o value "$root_dev")" \
     "$(blkid -s PARTUUID -o value "$esp_dev")" "$fallback" "$windows"
 
-umount -R "$target"
+release_target
 trap cleanup EXIT
 cat <<'TEXT'
 
