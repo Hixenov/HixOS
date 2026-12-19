@@ -1,0 +1,15 @@
+# Keep LF everywhere: these files end up in a Linux image
+* text=auto eol=lf
+
+# Binary files: no line-ending conversion, no text diff
+*.png  binary
+*.jpg  binary
+*.jpeg binary
+*.webp binary
+*.ico  binary
+*.ttf  binary
+*.otf  binary
+*.efi  binary
+*.gpg  binary
+*.sig  binary
+*.zst  binary
