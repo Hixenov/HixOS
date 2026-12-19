@@ -17,7 +17,7 @@ user_active() { check "user $1" active "$(as_user systemctl --user is-active "$1
 echo "kernel=$(uname -r)"
 echo "cmdline=$(</proc/cmdline)"
 
-check os-release hixos "$(. /etc/os-release && echo "$ID")"
+check os-release hixos "$(sed -n 's/^ID=//p' /etc/os-release)"
 check hostname hixos "$(</etc/hostname)"
 check timezone Asia/Yerevan "$(timedatectl show -P Timezone)"
 check locales 'en_US.utf8 ru_RU.utf8' "$(locale -a | grep -E '^(en_US|ru_RU)\.utf8$' | sort | xargs)"
@@ -33,7 +33,8 @@ session=$(loginctl show-user hixos -P Display)
 check 'session type' wayland "$(loginctl show-session "$session" -P Type)"
 check 'session language' ru_RU.UTF-8 "$(as_user systemctl --user show-environment | sed -n 's/^LANG=//p')"
 check 'global theme' org.hixos.desktop "$(as_user kreadconfig6 --file kdeglobals --group KDE --key LookAndFeelPackage)"
-check 'Armenian font' yes "$(fc-list ':lang=hy' family | grep -q Noto && echo yes || echo no)"
+fonts=$(fc-list ':lang=hy' family)
+check 'Armenian font' yes "$([[ "$fonts" == *Noto* ]] && echo yes || echo no)"
 
 check 'failed system units' '' "$(systemctl --failed --plain --no-legend | awk '{print $1}' | xargs)"
 check 'failed user units' '' "$(as_user systemctl --user --failed --plain --no-legend | awk '{print $1}' | xargs)"

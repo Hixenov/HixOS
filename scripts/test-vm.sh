@@ -70,7 +70,9 @@ if [[ -z "$smoke_dir" ]]; then
     exit
 fi
 
-command -v socat >/dev/null && command -v jq >/dev/null || die "socat or jq not found"
+for tool in socat jq; do
+    command -v "$tool" >/dev/null || die "$tool not found"
+done
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 serial=$smoke_dir/serial.log
 report=$smoke_dir/report.txt
@@ -203,5 +205,6 @@ if grep -q '^FAIL' "$report"; then
     die "$(grep -c '^FAIL' "$report") check(s) failed"
 fi
 grep -q '^ok:' "$report" || die "the guest sent no report"
-grep -E '^(kernel|cmdline)=' "$report" | grep -qE -e "${SMOKE_EXPECT:-.}" || die "no match for: $SMOKE_EXPECT"
+facts=$(grep -E '^(kernel|cmdline)=' "$report")
+grep -qE -e "${SMOKE_EXPECT:-.}" <<<"$facts" || die "no match for: $SMOKE_EXPECT"
 echo "test-vm: all checks passed"
