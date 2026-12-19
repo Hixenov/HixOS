@@ -17,6 +17,8 @@ build() {
 	for size in 3840x2160 1920x1080; do
 		rsvg-convert -w "${size%x*}" -h "${size#*x}" -o "${size}.png" "${startdir}/../../branding/wallpaper.svg"
 	done
+	# The boot menu is in the middle of the screen, so the logo sits below it
+	rsvg-convert -w 1920 -h 1080 -o boot.png "${startdir}/../../branding/wallpaper-boot.svg"
 }
 
 package() {
@@ -38,5 +40,5 @@ package() {
 	install -Dm644 "${src}/plasma/desktop-layout.js" "${theme}/contents/layouts/org.kde.plasma.desktop-layout.js"
 
 	install -Dm644 "${src}/limine/theme.conf" "${pkgdir}/usr/share/hixos/limine/theme.conf"
-	install -Dm644 1920x1080.png "${pkgdir}/usr/share/hixos/limine/hixos-wallpaper.png"
+	install -Dm644 boot.png "${pkgdir}/usr/share/hixos/limine/hixos-wallpaper.png"
 }
