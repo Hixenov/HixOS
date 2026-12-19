@@ -111,7 +111,7 @@ stop_vm() {
 # Wait until the serial log has the pattern again, counted from an offset
 wait_serial() { # pattern, seconds, offset
     local until=$((SECONDS + $2))
-    until tail -c "+$(($3 + 1))" "$serial" | grep -aqE "$1"; do
+    until grep -aqE "$1" <(tail -c "+$(($3 + 1))" "$serial"); do
         kill -0 "$qemu_pid" 2>/dev/null || return 1
         (( SECONDS < until )) || return 1
         sleep 0.5
@@ -167,6 +167,7 @@ if [[ "$scenario" == dualboot ]]; then
     expect_refusal refuse-same-partition 'разные разделы' да vda5 vda5
     expect_refusal refuse-wrong-name 'нужно было набрать' да vda5 vda4 vda1 "${user_answers[@]}" vda4
     expect_refusal refuse-esp-write 'отменено' да vda5 vda4 vda1 "${user_answers[@]}" vda5 vda4 нет
+    # shellcheck disable=SC2016
     guest 'mkdir -p /tmp/e && mount /dev/vda1 /tmp/e && fallocate -l $(($(df --output=avail -B1 /tmp/e | tail -n 1) - 5000000)) /tmp/e/filler && umount /tmp/e'
     expect_refusal refuse-full-esp 'на ESP мало места' да vda5 vda4 vda1
     guest 'mount /dev/vda1 /tmp/e && rm /tmp/e/filler && umount /tmp/e'

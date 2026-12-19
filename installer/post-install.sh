@@ -29,8 +29,10 @@ cp -- "$target/usr/share/hixos/limine/hixos-wallpaper.png" "$target/boot/"
 # Images from the stock mkinitcpio hook. Ours go to /boot/<machine-id>/.
 rm -f -- "$target"/boot/vmlinuz-* "$target"/boot/initramfs-*.img
 pacstrap "$target" hixos-boot
-[[ -s "$target/boot/limine.conf" ]] && grep -q 'protocol: linux' "$target/boot/limine.conf" ||
-    { echo "post-install: no kernel entries in limine.conf" >&2; exit 1; }
+if ! grep -q 'protocol: linux' "$target/boot/limine.conf"; then
+    echo "post-install: no kernel entries in limine.conf" >&2
+    exit 1
+fi
 
 step "Снапшоты"
 chroot snapper --no-dbus -c root create-config /

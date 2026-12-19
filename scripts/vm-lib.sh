@@ -1,4 +1,6 @@
 # shellcheck shell=bash
+# The variables are shared with the scripts that source this file:
+# shellcheck disable=SC2034,SC2154,SC2153
 # Shared code of the VM tests, sourced by test-vm.sh and test-install.sh.
 # Sets: code, vars, secure_code, accel, limit, tmp, agent_devices, user_prefix.
 # Uses: smoke_dir (screenshots), report (check results), qemu_pid.
