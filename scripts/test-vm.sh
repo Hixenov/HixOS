@@ -130,9 +130,9 @@ done
 screenshot 01-boot-menu
 echo "sendkey ret" | monitor
 
-# No ^ in the pattern: the live zsh would expand it as a glob. The first echo
-# ends the line that the boot menu left open.
-probe='echo >/dev/ttyS0; grep ID= /etc/os-release >/dev/ttyS0; uname -r >/dev/ttyS0; cat /proc/cmdline >/dev/ttyS0; echo SMOKE-OK >/dev/ttyS0'
+# cat, not grep: the live zsh colors the output of grep. The first echo ends the
+# line that the boot menu left open.
+probe='echo >/dev/ttyS0; cat /etc/os-release >/dev/ttyS0; uname -r >/dev/ttyS0; cat /proc/cmdline >/dev/ttyS0; echo SMOKE-OK >/dev/ttyS0'
 sleep 15
 until wait_for '^SMOKE-OK' $((SECONDS + 10)); do
     if (( SECONDS >= limit )); then
