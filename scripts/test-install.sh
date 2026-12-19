@@ -157,6 +157,23 @@ guest "efibootmgr --quiet --create --disk /dev/vda --part 1 --label 'Windows Boo
 
 user_answers=(tester 'correct horse' 'correct horse' '')
 if [[ "$scenario" == dualboot ]]; then
+    log "the installer window, the way a user opens it"
+    guest 'until pgrep -x plasmashell; do sleep 1; done; sleep 15' >/dev/null
+    # shellcheck disable=SC2016
+    guest "$user_prefix systemd-run --user --quiet --collect "'$(sed -n "s/^Exec=//p" /usr/share/applications/hixos-install.desktop)' ||
+        echo "FAIL: cannot open the installer" | tee -a "$report"
+    sleep 8
+    keys f11
+    sleep 3
+    screenshot 10-installer
+    # "да" to BitLocker on the Russian layout, then the ESP as the system partition
+    keys alt-shift l f ret alt-shift alt-shift
+    sleep 3
+    keys v d a 1 ret
+    sleep 3
+    screenshot 11-installer-protects-esp
+    guest 'pkill -x konsole' || echo "FAIL: the installer window is gone" | tee -a "$report"
+    sleep 2
     log "refusals"
     expect_refusal refuse-no-bitlocker 'отменено' нет
     expect_refusal refuse-esp-as-root 'форматировать его нельзя' да vda1
