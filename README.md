@@ -2,7 +2,7 @@
 
 Дистрибутив на базе Arch Linux для игр, разработки и трейдинга. Собирается через [archiso](https://wiki.archlinux.org/title/Archiso).
 
-**Состояние: фаза 2.** Собирается live-образ с Plasma 6 на Wayland: русский язык, раскладки us, ru и am (phonetic) по Alt+Shift, Firefox, KDE Connect. Ядра `linux` и `linux-lts`, только UEFI. Установщика пока нет, ставить HixOS ещё рано.
+**Состояние: фаза 2.** Собирается live-образ с Plasma 6 на Wayland: русский язык, раскладки us, ru и am (phonetic) по Alt+Shift, терминал Ghostty с Fish, Firefox, KDE Connect. Ядра `linux` и `linux-lts`, только UEFI. Установщика пока нет, ставить HixOS ещё рано.
 
 - План по фазам: [docs/superpowers/plans/2026-12-19-hixos.md](docs/superpowers/plans/2026-12-19-hixos.md)
 - Решения: [docs/decisions.md](docs/decisions.md)

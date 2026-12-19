@@ -32,6 +32,7 @@
 - [ ] Раскладки us, ru, am (phonetic) переключаются по Alt+Shift, армянские буквы видны
 - [ ] Live-образ на RTX 50 с открытым драйвером nouveau: есть ли изображение, нужен ли `nomodeset`
 - [ ] NVIDIA RTX 50: Plasma на Wayland, частота монитора, сон и пробуждение
+- [ ] Ctrl+Alt+C в Ghostty запускает настоящий Claude Code (в VM его заменяет заглушка)
 - [ ] Steam и CS2 (нативная версия)
 - [ ] Звук, сеть, Bluetooth, KDE Connect
 - [ ] Загрузка в снапшот и восстановление, загрузка `linux-lts`
