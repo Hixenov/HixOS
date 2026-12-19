@@ -67,7 +67,7 @@ verbose: yes
     protocol: linux
     path: boot():/vmlinuz#$(hash_of vmlinuz)
     module_path: boot():/initramfs.img#$(hash_of initramfs.img)
-    cmdline: console=ttyS0
+    cmdline: console=ttyS0 loglevel=7
 CONF
 # Same layout as a real install next to Windows: a 100 MiB ESP and /boot
 truncate -s 400M boot.img
@@ -88,8 +88,8 @@ make_disk() { # loader, disk
 }
 
 failures=0
-run_case() { # name, loader, Microsoft db keys, expected: boot | refuse
-    local name=$1 loader=$2 db=$3 expected=$4 log="$logs/$1.log" result=timeout deadline
+run_case() { # name, loader, Microsoft db keys, expected: boot | refuse, log regex
+    local name=$1 loader=$2 db=$3 expected=$4 reason=$5 log="$logs/$1.log" result=timeout deadline
     make_disk "$loader" disk.img
     virt-fw-vars --loglevel warning -i "$ovmf/OVMF_VARS.4m.fd" -o vars.fd \
         --enroll-microsoft --microsoft-db "$db" --secure-boot \
@@ -118,8 +118,8 @@ run_case() { # name, loader, Microsoft db keys, expected: boot | refuse
     kill "$qemu_pid" 2>/dev/null || true
     wait "$qemu_pid" 2>/dev/null || true
     qemu_pid=
-    if [[ "$result" == boot ]] && ! grep -aq 'HIXOS-BOOTED SecureBoot=1 shim=yes' "$log"; then
-        result="boot without Secure Boot or shim"
+    if [[ "$result" == "$expected" ]] && ! grep -aqE "$reason" "$log"; then
+        result="$result, but the log has no '$reason'"
     fi
     if [[ "$result" == "$expected" ]]; then
         echo "ok: $name ($result)"
@@ -131,10 +131,10 @@ run_case() { # name, loader, Microsoft db keys, expected: boot | refuse
 }
 
 echo "== cases"
-run_case db-2011 good.efi uefi11 boot
-run_case db-2023 good.efi uefi23 boot
-run_case no-sbat no-sbat.efi all refuse
-run_case foreign-key foreign.efi all refuse
+run_case db-2011 good.efi uefi11 boot 'HIXOS-BOOTED SecureBoot=1 shim=yes'
+run_case db-2023 good.efi uefi23 boot 'HIXOS-BOOTED SecureBoot=1 shim=yes'
+run_case no-sbat no-sbat.efi all refuse 'No \.sbat section data'
+run_case foreign-key foreign.efi all refuse 'Binary is not authorized'
 
 (( failures == 0 )) || { echo "test-secure-boot: $failures case(s) failed" >&2; exit 1; }
 echo "test-secure-boot: all cases passed"

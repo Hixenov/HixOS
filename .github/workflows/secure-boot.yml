@@ -42,7 +42,7 @@ jobs:
       - name: Build and install shim-signed-bin
         run: |
           useradd -m builder
-          cp -r repo/shim-signed-bin /home/builder/shim
+          cp -R repo/shim-signed-bin /home/builder/shim
           chown -R builder: /home/builder/shim
           runuser -u builder -- bash -c 'cd ~/shim && makepkg --noconfirm'
           pacman -U --noconfirm /home/builder/shim/*.pkg.tar.zst
