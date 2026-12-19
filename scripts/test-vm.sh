@@ -97,7 +97,6 @@ type_line() {
                 '.') key='dot' ;;
                 ';') key=semicolon ;;
                 '>') key=shift-dot ;;
-                '^') key=shift-6 ;;
                 *) die "type_line: no key for '$char'" ;;
             esac
             echo "sendkey $key 20"
@@ -126,7 +125,9 @@ echo "test-vm: boot menu after $SECONDS s"
 screenshot 01-boot-menu
 echo "sendkey ret" | monitor
 
-probe='grep ^ID= /etc/os-release >/dev/ttyS0; uname -r >/dev/ttyS0; echo SMOKE-OK >/dev/ttyS0'
+# No ^ in the pattern: the live zsh would expand it as a glob. The first echo
+# ends the line that the boot menu left open.
+probe='echo >/dev/ttyS0; grep ID= /etc/os-release >/dev/ttyS0; uname -r >/dev/ttyS0; echo SMOKE-OK >/dev/ttyS0'
 sleep 15
 until wait_for '^SMOKE-OK' $((SECONDS + 10)); do
     if (( SECONDS >= limit )); then
@@ -139,4 +140,5 @@ done
 echo "test-vm: root shell after $SECONDS s"
 sleep 2
 screenshot 02-root-shell
-grep -aE '^(ID=|SMOKE-OK|[0-9]+\.[0-9]+.*arch)' "$serial"
+grep -aE '^ID=' "$serial" || die "os-release was not read"
+grep -aE '^[0-9]+\.[0-9]+' "$serial" || die "kernel version was not read"
