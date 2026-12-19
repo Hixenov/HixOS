@@ -1,0 +1,9 @@
+{
+    "KPackageStructure": "Wallpaper/Images",
+    "KPlugin": {
+        "Authors": [{ "Name": "Hixenov" }],
+        "Id": "HixOS",
+        "License": "CC-BY-SA-4.0",
+        "Name": "HixOS"
+    }
+}

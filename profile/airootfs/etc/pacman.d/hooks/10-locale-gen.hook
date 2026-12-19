@@ -1,0 +1,14 @@
+# remove from airootfs!
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Package
+Target = glibc
+
+[Action]
+Description = Generating locales...
+When = PostTransaction
+Depends = glibc
+Depends = sed
+Depends = gzip
+Exec = /usr/bin/locale-gen

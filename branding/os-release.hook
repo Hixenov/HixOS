@@ -1,0 +1,14 @@
+# /usr/lib/os-release belongs to the filesystem package, which overwrites it on
+# every upgrade. Put the HixOS version back.
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Package
+Target = filesystem
+Target = hixos-branding
+
+[Action]
+Description = Installing the HixOS os-release...
+When = PostTransaction
+Depends = coreutils
+Exec = /usr/bin/install -Dm644 /usr/share/hixos/os-release /usr/lib/os-release

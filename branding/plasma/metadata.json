@@ -1,0 +1,11 @@
+{
+    "KPackageStructure": "Plasma/LookAndFeel",
+    "KPlugin": {
+        "Authors": [{ "Name": "Hixenov" }],
+        "Description": "Breeze Dark with the HixOS wallpaper",
+        "Id": "org.hixos.desktop",
+        "License": "GPL-2.0-or-later",
+        "Name": "HixOS",
+        "Website": "https://github.com/Hixenov/HixOS"
+    }
+}

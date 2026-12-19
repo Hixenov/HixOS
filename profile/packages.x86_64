@@ -34,14 +34,63 @@ testdisk
 xfsprogs
 
 # Network
+bluez
 ethtool
 iw
-iwd
+networkmanager
 openssh
 rsync
 systemd-resolvconf
 wireless-regdb
-wpa_supplicant
+
+# HixOS packages, built from repo/
+hixos-branding
+hixos-settings
+
+# Plasma
+bluedevil
+breeze-gtk
+kde-gtk-config
+kinfocenter
+kscreen
+plasma-desktop
+plasma-login-manager
+plasma-nm
+plasma-pa
+plasma-systemmonitor
+plasma-workspace
+powerdevil
+spectacle
+xdg-desktop-portal-kde
+
+# Applications
+ark
+dolphin
+firefox
+firefox-i18n-ru
+gwenview
+kate
+kdeconnect
+konsole
+sshfs
+
+# Sound
+pipewire
+pipewire-alsa
+pipewire-jack
+pipewire-pulse
+wireplumber
+
+# Graphics (open drivers, NVIDIA comes in phase 4)
+mesa
+vulkan-intel
+vulkan-nouveau
+vulkan-radeon
+
+# Fonts: Cyrillic, Armenian, emoji
+noto-fonts
+noto-fonts-emoji
+ttf-hack
 
 # Shell and tools
 diffutils

@@ -1,0 +1,3 @@
+root:x:0:root
+wheel:x:998:hixos
+hixos:x:1000:

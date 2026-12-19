@@ -1,0 +1,17 @@
+# Maintainer: Hixenov <205503302+Hixenov@users.noreply.github.com>
+
+pkgname='hixos-settings'
+pkgver='1.0.0'
+pkgrel='1'
+pkgdesc='HixOS desktop defaults: keyboard layouts and global theme'
+url='https://github.com/Hixenov/HixOS'
+arch=('any')
+license=('GPL-2.0-or-later')
+depends=('hixos-branding' 'xkeyboard-config')
+backup=('etc/xdg/kdeglobals' 'etc/xdg/kxkbrc')
+source=('kdeglobals' 'kxkbrc')
+sha256sums=('SKIP' 'SKIP')
+
+package() {
+	install -Dm644 -t "${pkgdir}/etc/xdg/" kdeglobals kxkbrc
+}

@@ -1,0 +1,42 @@
+# Maintainer: Hixenov <205503302+Hixenov@users.noreply.github.com>
+# The files live in branding/ at the root of the repository, so build this from
+# a full checkout, for example with scripts/build-packages.sh.
+
+pkgname='hixos-branding'
+pkgver='1.0.0'
+pkgrel='1'
+pkgdesc='HixOS logo, wallpaper, Plasma global theme, Limine theme and os-release'
+url='https://github.com/Hixenov/HixOS'
+arch=('any')
+license=('GPL-2.0-or-later' 'CC-BY-SA-4.0')
+depends=('filesystem' 'coreutils')
+makedepends=('librsvg')
+
+build() {
+	local size
+	for size in 3840x2160 1920x1080; do
+		rsvg-convert -w "${size%x*}" -h "${size#*x}" -o "${size}.png" "${startdir}/../../branding/wallpaper.svg"
+	done
+}
+
+package() {
+	local src="${startdir}/../../branding"
+	local wallpaper="${pkgdir}/usr/share/wallpapers/HixOS"
+	local theme="${pkgdir}/usr/share/plasma/look-and-feel/org.hixos.desktop"
+
+	install -Dm644 "${src}/os-release" "${pkgdir}/usr/share/hixos/os-release"
+	install -Dm644 "${src}/os-release.hook" "${pkgdir}/usr/share/libalpm/hooks/hixos-os-release.hook"
+
+	install -Dm644 "${src}/logo-tokyo-night.svg" "${pkgdir}/usr/share/icons/hicolor/scalable/apps/hixos-logo.svg"
+	install -Dm644 "${src}/logo.svg" "${pkgdir}/usr/share/hixos/logo.svg"
+
+	install -Dm644 "${src}/wallpaper.json" "${wallpaper}/metadata.json"
+	install -Dm644 -t "${wallpaper}/contents/images/" 3840x2160.png 1920x1080.png
+
+	install -Dm644 "${src}/plasma/metadata.json" "${theme}/metadata.json"
+	install -Dm644 "${src}/plasma/defaults" "${theme}/contents/defaults"
+	install -Dm644 "${src}/plasma/desktop-layout.js" "${theme}/contents/layouts/org.kde.plasma.desktop-layout.js"
+
+	install -Dm644 "${src}/limine/theme.conf" "${pkgdir}/usr/share/hixos/limine/theme.conf"
+	install -Dm644 1920x1080.png "${pkgdir}/usr/share/hixos/limine/hixos-wallpaper.png"
+}

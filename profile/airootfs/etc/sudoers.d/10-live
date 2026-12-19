@@ -1,0 +1,2 @@
+# Live system only: the live user has no password
+%wheel ALL=(ALL:ALL) NOPASSWD: ALL

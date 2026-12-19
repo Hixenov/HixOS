@@ -1,0 +1,4 @@
+# Live system only: there is no password to unlock with
+[Daemon]
+Autolock=false
+LockOnResume=false

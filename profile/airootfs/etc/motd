@@ -1,7 +1,7 @@
 
   HixOS live system
 
-  Wi-Fi:     iwctl
+  Wi-Fi:     nmtui
   Keyboard:  loadkeys ru
   SSH:       set a password with passwd, then systemctl start sshd
 

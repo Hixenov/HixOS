@@ -1,0 +1,6 @@
+// Live system only: the live user has no password to enter
+polkit.addRule(function(action, subject) {
+    if (subject.isInGroup("wheel") && subject.local) {
+        return polkit.Result.YES;
+    }
+});
