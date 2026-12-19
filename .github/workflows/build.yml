@@ -1,0 +1,140 @@
+name: build
+
+on:
+  push:
+    branches-ignore: [ci-screenshots]
+    paths-ignore: ['**.md']
+  pull_request:
+    paths-ignore: ['**.md']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    container: archlinux:latest
+    steps:
+      - name: Install tools
+        run: pacman -Syu --noconfirm --needed git shellcheck actionlint
+      - uses: actions/checkout@v7
+      - name: Trust the checkout
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - name: Check shell scripts
+        run: |
+          mapfile -t scripts < <(git ls-files 'scripts/*.sh' 'installer/*.sh')
+          for script in "${scripts[@]}"; do bash -n "$script"; done
+          shellcheck "${scripts[@]}"
+      - name: Check workflows
+        run: actionlint
+      - name: Check file modes, symlinks and line endings
+        run: |
+          scripts/tests/check-modes-test.sh
+          scripts/check-modes.sh
+      - name: Check that every package exists
+        run: |
+          pacman --config profile/pacman.conf -Sy
+          mapfile -t packages < <(grep -vE '^[[:space:]]*(#|$)' profile/packages.x86_64)
+          pacman --config profile/pacman.conf -Si "${packages[@]}" >/dev/null
+          echo "${#packages[@]} packages found"
+
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc
+          df -h /
+      - name: Build the ISO
+        run: |
+          mkdir -p "$RUNNER_TEMP/work"
+          docker run --rm --privileged \
+            -v "$GITHUB_WORKSPACE:/repo" -v "$RUNNER_TEMP/work:/work" \
+            -e WORK_DIR=/work/build archlinux:latest \
+            bash -c 'pacman -Syu --noconfirm --needed archiso && /repo/scripts/build.sh'
+          df -h /
+      - uses: actions/upload-artifact@v7
+        with:
+          name: iso
+          path: |
+            out/*.iso
+            out/*.iso.sha256
+          if-no-files-found: error
+          retention-days: 3
+          compression-level: 0
+
+  smoke:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    container:
+      image: archlinux:latest
+      options: --privileged
+    steps:
+      - name: Install QEMU
+        run: pacman -Syu --noconfirm --needed qemu-base edk2-ovmf socat
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: iso
+          path: out
+      - name: Verify the checksum
+        run: cd out && sha256sum -c -- *.sha256
+      - name: Boot the ISO
+        run: scripts/test-vm.sh --smoke smoke out/*.iso
+      - name: Describe the run
+        if: always()
+        run: |
+          mkdir -p smoke
+          {
+            echo "commit: $GITHUB_SHA"
+            echo "ref: $GITHUB_REF_NAME"
+            echo "run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+            echo "smoke: ${{ job.status }}"
+          } >smoke/RUN.txt
+          cat smoke/RUN.txt
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: smoke
+          path: smoke
+          retention-days: 14
+
+  publish-screenshots:
+    needs: smoke
+    if: >-
+      always() && github.event_name != 'pull_request' &&
+      (needs.smoke.result == 'success' || needs.smoke.result == 'failure')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: smoke
+          path: smoke
+      - name: Replace the ci-screenshots branch
+        working-directory: smoke
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git init -q -b ci-screenshots
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add .
+          git commit -q -m "ci: screenshots for $GITHUB_SHA"
+          gh auth setup-git
+          git push --force "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" HEAD:ci-screenshots
