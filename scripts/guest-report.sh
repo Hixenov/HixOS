@@ -51,7 +51,8 @@ check 'Starship config' '' "$(as_user env HOME=/home/hixos TERM=xterm-256color s
 check 'fastfetch config' '' "$(as_user env HOME=/home/hixos fastfetch 2>&1 >/dev/null)"
 fonts=$(fc-list ':family=MesloLGM Nerd Font' family)
 check 'terminal font' yes "$([[ -n "$fonts" ]] && echo yes || echo no)"
-check 'login shell is not Fish' no "$(getent passwd hixos | grep -q fish && echo yes || echo no)"
+account=$(getent passwd hixos)
+check 'login shell is not Fish' yes "$([[ "$account" != */fish ]] && echo yes || echo no)"
 
 check 'failed system units' '' "$(systemctl --failed --plain --no-legend | awk '{print $1}' | xargs)"
 check 'failed user units' '' "$(as_user systemctl --user --failed --plain --no-legend | awk '{print $1}' | xargs)"
