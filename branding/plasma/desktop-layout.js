@@ -8,7 +8,7 @@ for (var p = 0; p < allPanels.length; p++) {
         tasks[t].currentConfigGroup = ["General"];
         tasks[t].writeConfig("launchers", [
             "applications:systemsettings.desktop",
-            "applications:org.kde.konsole.desktop",
+            "applications:com.mitchellh.ghostty.desktop",
             "preferred://filemanager",
             "preferred://browser"
         ]);

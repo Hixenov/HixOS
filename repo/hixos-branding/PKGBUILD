@@ -4,7 +4,7 @@
 
 pkgname='hixos-branding'
 pkgver='1.0.0'
-pkgrel='1'
+pkgrel='2'
 pkgdesc='HixOS logo, wallpaper, Plasma global theme, Limine theme and os-release'
 url='https://github.com/Hixenov/HixOS'
 arch=('any')

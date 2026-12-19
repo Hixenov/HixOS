@@ -1,2 +1,6 @@
+[General]
+TerminalApplication=ghostty
+TerminalService=com.mitchellh.ghostty.desktop
+
 [KDE]
 LookAndFeelPackage=org.hixos.desktop

@@ -11,7 +11,7 @@ environment: VM_MEM (MiB, default 4096), VM_CPUS (default 4),
              SMOKE_TIMEOUT (seconds, default 600 with KVM, 2400 without),
              SMOKE_ENTRY (boot menu entry, default 0 = first),
              SMOKE_EXPECT (regex that the kernel version or command line must match),
-             SMOKE_TYPING (1: also type text in all three keyboard layouts)
+             SMOKE_TYPING (1: also test the keyboard layouts and the terminal)
 USAGE
     exit 2
 }
@@ -145,6 +145,9 @@ guest() {
     jq -r '.return["err-data"] // empty' <<<"$status" | base64 -d >&2
     return "$(jq -r '.return.exitcode // 1' <<<"$status")"
 }
+verify() { # name, expected, actual
+    if [[ "$3" == "$2" ]]; then echo "ok: $1 = $3"; else echo "FAIL: $1: expected '$2', got '$3'"; fi | tee -a "$report"
+}
 user_prefix='runuser -u hixos -- env XDG_RUNTIME_DIR=/run/user/1000 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus'
 
 # OVMF mirrors the boot menu to the serial port
@@ -198,6 +201,39 @@ if [[ "${SMOKE_TYPING:-0}" == 1 ]]; then
         screenshot 04-after-save
         echo "FAIL: keyboard layouts: expected '$expected', got '$typed'" | tee -a "$report"
     fi
+
+    # Terminal: Meta+Enter opens it, Alt+Shift works inside, Ctrl+Alt+C opens
+    # Claude Code on the right in the same folder. A stand-in plays Claude Code.
+    guest 'install -d -o hixos -g hixos /home/hixos/.local /home/hixos/.local/bin &&
+        printf "#!/bin/sh\\npwd >/home/hixos/claude-folder\\necho Claude Code stand-in\\nexec sleep 300\\n" >/home/hixos/.local/bin/claude &&
+        chmod 755 /home/hixos/.local/bin/claude'
+    keys meta_l-ret
+    for (( i = 0; i < 30; i++ )); do
+        if guest 'pgrep -x fish' >/dev/null 2>&1; then break; fi
+        sleep 1
+    done
+    sleep 6
+    screenshot 05-terminal
+    type_text 'echo '
+    keys alt-shift
+    type_text 'ghbdtn'
+    keys alt-shift alt-shift
+    type_text ' '
+    keys shift-dot
+    type_text ' typed'
+    keys ret
+    sleep 2
+    verify 'typing in the terminal' 'привет' "$(guest 'cat /home/hixos/typed' 2>/dev/null || true)"
+    type_text 'cd '
+    keys slash
+    type_text 'usr'
+    keys ret
+    sleep 1
+    keys ctrl-alt-c
+    sleep 6
+    screenshot 06-claude-split
+    verify 'Ctrl+Alt+C opens Claude in the same folder' /usr "$(guest 'cat /home/hixos/claude-folder' 2>/dev/null || true)"
+    verify 'two shells in the terminal' 2 "$(guest 'pgrep -xc fish' 2>/dev/null || true)"
 fi
 
 if grep -q '^FAIL' "$report"; then

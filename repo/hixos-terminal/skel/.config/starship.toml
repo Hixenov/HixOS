@@ -1,0 +1,65 @@
+"$schema" = 'https://starship.rs/config-schema.json'
+
+# ╭─ icon user@host folder
+# ╰─❯ command
+add_newline = false
+palette = 'tokyo_night'
+format = '[╭─](line)$os$username$hostname$directory$git_branch$git_status$cmd_duration$line_break[╰─](line)$character'
+
+[palettes.tokyo_night]
+line = '#7A7FB5'
+honey = '#E0AF68'
+grey = '#565F89'
+violet = '#BB9AF7'
+mint = '#73DACA'
+leaf = '#9ECE6A'
+blue = '#7AA2F7'
+rose = '#F7768E'
+
+[os]
+disabled = false
+style = 'honey'
+format = '[$symbol ]($style)'
+
+# Starship may not know ID=hixos and report plain Linux, so both get the Arch icon
+[os.symbols]
+Arch = "\uF303"
+Linux = "\uF303"
+
+[username]
+show_always = true
+style_user = 'bold honey'
+style_root = 'bold rose'
+format = '[$user]($style)'
+
+[hostname]
+ssh_only = false
+style = 'bold violet'
+format = '[@](grey)[$hostname]($style) '
+
+[directory]
+style = 'bold mint'
+truncation_length = 3
+truncate_to_repo = false
+truncation_symbol = '…/'
+format = '[$path]($style)[$read_only](rose) '
+
+# Shown only inside git repositories
+[git_branch]
+symbol = ''
+style = 'blue'
+format = '[$branch]($style) '
+
+[git_status]
+style = 'rose'
+format = '([$all_status$ahead_behind]($style) )'
+
+# Shown only when a command took longer than 2 seconds
+[cmd_duration]
+min_time = 2000
+style = 'grey'
+format = '[$duration]($style)'
+
+[character]
+success_symbol = '[❯](bold leaf)'
+error_symbol = '[❯](bold rose)'

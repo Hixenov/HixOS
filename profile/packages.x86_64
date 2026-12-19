@@ -46,6 +46,7 @@ wireless-regdb
 # HixOS packages, built from repo/
 hixos-branding
 hixos-settings
+hixos-terminal
 
 # Plasma
 bluedevil

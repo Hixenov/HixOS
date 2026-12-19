@@ -42,7 +42,16 @@ check 'missing launchers' '' "$(
     grep -h '^launchers=' /home/hixos/.config/plasma-org.kde.plasma.desktop-appletsrc | sed 's/^launchers=//' | tr ',' '\n' |
         sed -n 's/^applications://p' | while read -r name; do [[ -e "/usr/share/applications/$name" ]] || echo "$name"; done | xargs
 )"
-check 'launchers are set' yes "$(grep -q '^launchers=.*konsole' /home/hixos/.config/plasma-org.kde.plasma.desktop-appletsrc && echo yes || echo no)"
+check 'launchers are set' yes "$(grep -q '^launchers=.*ghostty' /home/hixos/.config/plasma-org.kde.plasma.desktop-appletsrc && echo yes || echo no)"
+
+check 'Fish syntax' '' "$(as_user fish --no-execute /home/hixos/.config/fish/config.fish 2>&1)"
+check 'Fish starts without errors' ready "$(as_user env HOME=/home/hixos TERM=xterm-256color fish -ic 'functions -q ll lt fish_prompt; and echo ready' 2>&1)"
+check 'Ghostty config' '' "$(as_user env HOME=/home/hixos ghostty +validate-config 2>&1)"
+check 'Starship config' '' "$(as_user env HOME=/home/hixos TERM=xterm-256color starship prompt 2>&1 >/dev/null)"
+check 'fastfetch config' '' "$(as_user env HOME=/home/hixos fastfetch 2>&1 >/dev/null)"
+fonts=$(fc-list ':family=MesloLGM Nerd Font' family)
+check 'terminal font' yes "$([[ -n "$fonts" ]] && echo yes || echo no)"
+check 'login shell is not Fish' no "$(getent passwd hixos | grep -q fish && echo yes || echo no)"
 
 check 'failed system units' '' "$(systemctl --failed --plain --no-legend | awk '{print $1}' | xargs)"
 check 'failed user units' '' "$(as_user systemctl --user --failed --plain --no-legend | awk '{print $1}' | xargs)"

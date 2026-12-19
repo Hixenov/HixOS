@@ -1,0 +1,19 @@
+# Maintainer: Hixenov <205503302+Hixenov@users.noreply.github.com>
+# Files under skel/ go to /etc/skel, so a new user gets them at creation time.
+
+pkgname='hixos-terminal'
+pkgver='1.0.0'
+pkgrel='1'
+pkgdesc='HixOS terminal look: Ghostty, Fish, Starship and fastfetch in Tokyo Night colors'
+url='https://github.com/Hixenov/HixOS'
+arch=('any')
+license=('GPL-2.0-or-later')
+depends=('bat' 'eza' 'fastfetch' 'fish' 'fzf' 'ghostty' 'starship' 'ttf-meslo-nerd' 'zoxide')
+
+package() {
+	local file
+	cd "${startdir}/skel"
+	find . -type f -print0 | while IFS= read -r -d '' file; do
+		install -Dm644 "${file}" "${pkgdir}/etc/skel/${file#./}"
+	done
+}

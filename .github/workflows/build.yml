@@ -26,7 +26,7 @@ jobs:
     container: archlinux:latest
     steps:
       - name: Install tools
-        run: pacman -Syu --noconfirm --needed git shellcheck actionlint
+        run: pacman -Syu --noconfirm --needed git shellcheck actionlint fish
       - uses: actions/checkout@v7
       - name: Trust the checkout
         run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
@@ -35,6 +35,10 @@ jobs:
           mapfile -t scripts < <(git ls-files 'scripts/*.sh' 'installer/*.sh')
           for script in "${scripts[@]}"; do bash -n "$script"; done
           shellcheck "${scripts[@]}"
+      - name: Check Fish configuration
+        run: |
+          mapfile -t files < <(git ls-files '*.fish')
+          for file in "${files[@]}"; do fish --no-execute "$file"; done
       - name: Check workflows
         run: actionlint
       - name: Check file modes, symlinks and line endings

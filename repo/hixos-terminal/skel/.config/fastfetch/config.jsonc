@@ -1,0 +1,84 @@
+{
+  "$schema": "https://github.com/fastfetch-cli/fastfetch/raw/dev/doc/json_schema.json",
+  "logo": {
+    "type": "file",
+    "source": "~/.config/fastfetch/logo.txt",
+    "color": {
+      "1": "38;2;122;162;247",
+      "2": "38;2;130;161;247",
+      "3": "38;2;138;160;247",
+      "4": "38;2;146;159;247",
+      "5": "38;2;155;158;247",
+      "6": "38;2;163;157;247",
+      "7": "38;2;171;156;247",
+      "8": "38;2;179;155;247",
+      "9": "38;2;187;154;247"
+    },
+    "padding": {
+      "top": 0,
+      "left": 2,
+      "right": 3
+    }
+  },
+  "display": {
+    "separator": "  ",
+    "key": {
+      "width": 12
+    }
+  },
+  "modules": [
+    "break",
+    {
+      "type": "title",
+      "color": {
+        "user": "magenta",
+        "at": "white",
+        "host": "blue"
+      }
+    },
+    {
+      "type": "os",
+      "key": "  os",
+      "keyColor": "blue",
+      "format": "{pretty-name}"
+    },
+    {
+      "type": "shell",
+      "key": "  shell",
+      "keyColor": "magenta"
+    },
+    {
+      "type": "uptime",
+      "key": "  uptime",
+      "keyColor": "cyan"
+    },
+    {
+      "type": "cpu",
+      "key": "  cpu",
+      "keyColor": "green",
+      "format": "{name}"
+    },
+    {
+      "type": "memory",
+      "key": "  ram",
+      "keyColor": "yellow"
+    },
+    {
+      "type": "disk",
+      "key": "  disk",
+      "keyColor": "red",
+      "folders": "/",
+      "format": "{size-used} / {size-total} ({size-percentage})"
+    },
+    {
+      "type": "battery",
+      "key": "  power",
+      "keyColor": "cyan"
+    },
+    "break",
+    {
+      "type": "colors",
+      "symbol": "circle"
+    }
+  ]
+}
