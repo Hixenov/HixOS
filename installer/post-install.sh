@@ -11,7 +11,6 @@ step "Локаль, консоль, pacman"
 sed -i 's/^#\(en_US.UTF-8 UTF-8\)/\1/' "$target/etc/locale.gen"
 chroot locale-gen
 printf 'KEYMAP=us\nFONT=ter-v18n\n' >"$target/etc/vconsole.conf"
-ln -sf ../run/systemd/resolve/stub-resolv.conf "$target/etc/resolv.conf"
 
 step "Загрузка: shim, Limine, ядра"
 install -d "$target/etc/hixos" "$target/etc/kernel"
@@ -28,7 +27,13 @@ cp -- "$target/usr/share/hixos/limine/hixos-wallpaper.png" "$target/boot/"
 } >"$target/boot/limine.conf"
 # Images from the stock mkinitcpio hook. Ours go to /boot/<machine-id>/.
 rm -f -- "$target"/boot/vmlinuz-* "$target"/boot/initramfs-*.img
-pacstrap "$target" hixos-boot
+# Not pacstrap: it reads /etc/pacman.d/hooks of the live system, so the hook
+# overrides of hixos-boot would not work and limine-install would add its own
+# unsigned loader and boot entry
+mount --mkdir --bind /opt/hixos-repo "$target/opt/hixos-repo"
+chroot pacman -Sy --noconfirm hixos-boot
+umount "$target/opt/hixos-repo"
+rmdir "$target/opt/hixos-repo"
 if ! grep -q 'protocol: linux' "$target/boot/limine.conf"; then
     echo "post-install: no kernel entries in limine.conf" >&2
     exit 1
@@ -45,3 +50,6 @@ sed -i '/^\[hixos\]$/,/^$/d' "$target/etc/pacman.conf"
 
 step "Запись загрузчика на ESP"
 chroot hixos-boot-deploy --register
+
+# Last: arch-chroot needs the resolv.conf of the live system until here
+ln -sf ../run/systemd/resolve/stub-resolv.conf "$target/etc/resolv.conf"

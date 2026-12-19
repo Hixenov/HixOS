@@ -27,6 +27,7 @@ check 'kernel hashes in the menu' yes "$(yes_if grep -E 'path: boot\(\):.*#[0-9a
 check 'Windows in the menu' yes "$(yes_if grep -x '/Windows' /boot/limine.conf)"
 check 'first boot entry' HixOS "$(efibootmgr | awk '/^BootOrder:/ {split($2, o, ",")} END {print o[1]}' |
     xargs -I{} sh -c "efibootmgr | sed -nE 's/^Boot{}\*? ([^\t]*).*/\1/p'")"
+check 'boot entries of Limine itself' 0 "$(efibootmgr | grep -c 'limine')"
 check 'snapper config' root "$(snapper --csvout list-configs --columns config | tail -n 1)"
 check 'the user is in wheel' yes "$(yes_if sh -c 'id -nG tester | grep -w wheel')"
 check 'no live user' no "$(yes_if id hixos)"
