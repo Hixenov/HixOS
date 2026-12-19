@@ -44,7 +44,9 @@ jobs:
       - name: Check that every package exists
         run: |
           pacman --config profile/pacman.conf -Sy
-          mapfile -t packages < <(grep -vE '^[[:space:]]*(#|$)' profile/packages.x86_64)
+          # Packages from repo/ are built in the next job, not downloaded
+          mapfile -t packages < <(grep -vE '^[[:space:]]*(#|$)' profile/packages.x86_64 |
+            while read -r name; do [[ -d "repo/$name" ]] || echo "$name"; done)
           pacman --config profile/pacman.conf -Si "${packages[@]}" >/dev/null
           echo "${#packages[@]} packages found"
 
@@ -63,7 +65,7 @@ jobs:
           docker run --rm --privileged \
             -v "$GITHUB_WORKSPACE:/repo" -v "$RUNNER_TEMP/work:/work" \
             -e WORK_DIR=/work/build archlinux:latest \
-            bash -c 'pacman -Syu --noconfirm --needed archiso && /repo/scripts/build.sh'
+            bash -c 'pacman -Syu --noconfirm --needed archiso base-devel librsvg && /repo/scripts/build.sh'
           df -h /
       - uses: actions/upload-artifact@v7
         with:
@@ -84,22 +86,27 @@ jobs:
       options: --privileged
     steps:
       - name: Install QEMU
-        run: pacman -Syu --noconfirm --needed qemu-base edk2-ovmf socat
+        run: pacman -Syu --noconfirm --needed qemu-base edk2-ovmf socat jq
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with:
           name: iso
           path: out
       - name: Verify the checksum
+        id: checksum
         run: cd out && sha256sum -c -- *.sha256
       - name: Boot the default entry
+        env:
+          SMOKE_TYPING: 1
         run: scripts/test-vm.sh --smoke smoke/default out/*.iso
       - name: Boot with nomodeset
+        if: always() && steps.checksum.conclusion == 'success'
         env:
           SMOKE_ENTRY: 1
           SMOKE_EXPECT: ' nomodeset( |$)'
         run: scripts/test-vm.sh --smoke smoke/nomodeset out/*.iso
       - name: Boot linux-lts
+        if: always() && steps.checksum.conclusion == 'success'
         env:
           SMOKE_ENTRY: 2
           SMOKE_EXPECT: '-lts'

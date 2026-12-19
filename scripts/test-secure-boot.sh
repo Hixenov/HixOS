@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Boot shim -> Limine -> Linux in QEMU with Secure Boot on. Works on image files
 # only. Needs Arch Linux with: limine linux busybox sbsigntools virt-firmware
-# qemu-base edk2-ovmf mtools dosfstools gptfdisk openssl cpio shim-signed-bin
+# qemu-base edk2-ovmf mtools dosfstools gptfdisk openssl cpio socat
+# shim-signed-bin hixos-branding
 set -euo pipefail
 
 repo=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
@@ -130,11 +131,45 @@ run_case() { # name, loader, Microsoft db keys, expected: boot | refuse, log reg
     fi
 }
 
+theme_screenshot() {
+    local i theme=/usr/share/hixos/limine
+    {
+        cat "$theme/theme.conf"
+        printf 'timeout: no\n'
+        for i in 'HixOS' 'HixOS (linux-lts)'; do
+            printf '\n/%s\n    protocol: linux\n    path: boot():/vmlinuz\n' "$i"
+        done
+        printf '\n/Windows\n    protocol: efi_boot_entry\n    entry: Windows Boot Manager\n'
+    } >limine.conf
+    mcopy -o -i boot.img limine.conf "$theme/hixos-wallpaper.png" ::/
+    make_disk good.efi disk.img
+    virt-fw-vars --loglevel warning -i "$ovmf/OVMF_VARS.4m.fd" -o vars.fd \
+        --enroll-microsoft --secure-boot --add-mok "$shim_guid" mok.crt \
+        --append-boot-filepath '\EFI\hixos\shimx64.efi'
+    qemu-system-x86_64 -machine q35,smm=on "${accel[@]}" -m 2048 -smp 2 \
+        -global driver=cfi.pflash01,property=secure,value=on \
+        -drive "if=pflash,format=raw,unit=0,readonly=on,file=$ovmf/OVMF_CODE.secboot.4m.fd" \
+        -drive "if=pflash,format=raw,unit=1,file=vars.fd" \
+        -drive "if=virtio,format=raw,file=disk.img" \
+        -nic none -display none -vga std -serial null \
+        -monitor "unix:monitor.sock,server=on,wait=off" &
+    qemu_pid=$!
+    sleep 15
+    { echo "screendump $logs/limine-menu.png -f png"; sleep 2; } | socat - UNIX-CONNECT:monitor.sock >/dev/null
+    kill "$qemu_pid"
+    wait "$qemu_pid" 2>/dev/null || true
+    qemu_pid=
+    [[ -s "$logs/limine-menu.png" ]] || { echo "FAIL: no screenshot of the Limine menu" >&2; failures=$((failures + 1)); }
+}
+
 echo "== cases"
 run_case db-2011 good.efi uefi11 boot 'HIXOS-BOOTED SecureBoot=1 shim=yes'
 run_case db-2023 good.efi uefi23 boot 'HIXOS-BOOTED SecureBoot=1 shim=yes'
 run_case no-sbat no-sbat.efi all refuse 'No \.sbat section data'
 run_case foreign-key foreign.efi all refuse 'Binary is not authorized'
+
+echo "== menu theme"
+theme_screenshot
 
 (( failures == 0 )) || { echo "test-secure-boot: $failures case(s) failed" >&2; exit 1; }
 echo "test-secure-boot: all cases passed"

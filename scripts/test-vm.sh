@@ -5,12 +5,13 @@ set -euo pipefail
 usage() {
     cat >&2 <<'USAGE'
 usage: test-vm.sh <iso>                 open the VM in a window
-       test-vm.sh --smoke <dir> <iso>   no window: wait for a root shell, then
-                                        save screenshots and the serial log
-environment: VM_MEM (MiB, default 4096), VM_CPUS (default 2),
+       test-vm.sh --smoke <dir> <iso>   no window: wait for the desktop, check it,
+                                        save screenshots and logs. Needs socat, jq
+environment: VM_MEM (MiB, default 4096), VM_CPUS (default 4),
              SMOKE_TIMEOUT (seconds, default 600 with KVM, 2400 without),
              SMOKE_ENTRY (boot menu entry, default 0 = first),
-             SMOKE_EXPECT (regex that the kernel version or command line must match)
+             SMOKE_EXPECT (regex that the kernel version or command line must match),
+             SMOKE_TYPING (1: also type text in all three keyboard layouts)
 USAGE
     exit 2
 }
@@ -59,7 +60,7 @@ trap cleanup EXIT
 cp -- "$vars" "$tmp/vars.fd"
 
 qemu=(qemu-system-x86_64 -name hixos-test -machine q35 "${accel[@]}"
-    -m "${VM_MEM:-4096}" -smp "${VM_CPUS:-2}"
+    -m "${VM_MEM:-4096}" -smp "${VM_CPUS:-4}"
     -drive "if=pflash,format=raw,unit=0,readonly=on,file=$code"
     -drive "if=pflash,format=raw,unit=1,file=$tmp/vars.fd"
     -cdrom "$iso" -vga std -nic "user,model=virtio-net-pci")
@@ -69,11 +70,15 @@ if [[ -z "$smoke_dir" ]]; then
     exit
 fi
 
-command -v socat >/dev/null || die "socat not found"
+command -v socat >/dev/null && command -v jq >/dev/null || die "socat or jq not found"
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 serial=$smoke_dir/serial.log
+report=$smoke_dir/report.txt
 : >"$serial"
 "${qemu[@]}" -display none -serial "file:$serial" \
-    -monitor "unix:$tmp/monitor,server=on,wait=off" &
+    -monitor "unix:$tmp/monitor,server=on,wait=off" \
+    -chardev "socket,id=agent,path=$tmp/agent,server=on,wait=off" -device virtio-serial \
+    -device virtserialport,chardev=agent,name=org.qemu.guest_agent.0 &
 qemu_pid=$!
 
 monitor() { socat - "UNIX-CONNECT:$tmp/monitor" >/dev/null; }
@@ -82,71 +87,121 @@ screenshot() {
     { echo "screendump $smoke_dir/$1.png -f png"; sleep 2; } | monitor
     [[ -s "$smoke_dir/$1.png" ]] || echo "test-vm: no screenshot: $1" >&2
 }
-
-# Type a line on the guest keyboard (US layout), then press Enter
-type_line() {
-    local text=$1 char key i
-    {
-        for (( i = 0; i < ${#text}; i++ )); do
-            char=${text:i:1}
-            case "$char" in
-                [a-z0-9]) key=$char ;;
-                [A-Z]) key=shift-${char,,} ;;
-                ' ') key=spc ;;
-                '/') key=slash ;;
-                '-') key=minus ;;
-                '=') key=equal ;;
-                '.') key='dot' ;;
-                ';') key=semicolon ;;
-                '>') key=shift-dot ;;
-                *) die "type_line: no key for '$char'" ;;
-            esac
-            echo "sendkey $key 20"
-            sleep 0.05
-        done
-        echo "sendkey ret 20"
-    } | monitor
-}
-
-wait_for() { # pattern, deadline in $SECONDS
-    until grep -aqE "$1" "$serial"; do
-        kill -0 "$qemu_pid" 2>/dev/null || die "QEMU exited early"
-        (( SECONDS < $2 )) || return 1
-        sleep 1
-    done
-}
-
-# OVMF mirrors the boot menu to the serial port. The ISO itself has no serial
-# console, so a typed command writes there to prove that a root shell works.
-SECONDS=0
-if ! wait_for 'HixOS' "$limit"; then
+give_up() {
     screenshot failed
-    die "boot menu did not appear within $limit s"
-fi
-echo "test-vm: boot menu after $SECONDS s"
-for (( i = 0; i < ${SMOKE_ENTRY:-0}; i++ )); do
-    { echo "sendkey down"; sleep 0.5; } | monitor
-done
-screenshot 01-boot-menu
-echo "sendkey ret" | monitor
+    die "$* (after $SECONDS s)"
+}
+keys() { # QEMU key names, one at a time
+    local key
+    for key in "$@"; do echo "sendkey $key 30"; sleep 0.15; done | monitor
+}
+type_text() { # lower-case Latin letters and spaces
+    local i char names=()
+    for (( i = 0; i < ${#1}; i++ )); do
+        char=${1:i:1}
+        [[ "$char" == ' ' ]] && char=spc
+        names+=("$char")
+    done
+    keys "${names[@]}"
+}
 
-# cat, not grep: the live zsh colors the output of grep. The first echo ends the
-# line that the boot menu left open.
-probe='echo >/dev/ttyS0; cat /etc/os-release >/dev/ttyS0; uname -r >/dev/ttyS0; cat /proc/cmdline >/dev/ttyS0; echo SMOKE-OK >/dev/ttyS0'
-sleep 15
-until wait_for '^SMOKE-OK' $((SECONDS + 10)); do
-    if (( SECONDS >= limit )); then
-        screenshot failed
-        die "no root shell within $limit s"
-    fi
-    echo "sendkey ctrl-c" | monitor
-    type_line "$probe"
+# --- QEMU guest agent: one JSON object per line over a socket ---
+agent_request() { # json, seconds to wait
+    local line
+    printf '%s\n' "$1" >&"$agent_out" || return 1
+    IFS= read -r -t "$2" line <&"$agent_in" || return 1
+    printf '%s\n' "$line"
+}
+agent_connect() {
+    local id=1 line
+    coproc AGENT { exec socat - "UNIX-CONNECT:$tmp/agent"; }
+    # Bash closes coproc descriptors in pipelines, plain copies stay open
+    exec {agent_in}<&"${AGENT[0]}" {agent_out}>&"${AGENT[1]}"
+    until (( SECONDS >= limit )); do
+        kill -0 "$qemu_pid" 2>/dev/null || die "QEMU exited early"
+        id=$((id + 1))
+        # Old replies may still be queued, so read until the matching one
+        printf '{"execute":"guest-sync","arguments":{"id":%d}}\n' "$id" >&"$agent_out"
+        while IFS= read -r -t 2 line <&"$agent_in"; do
+            if [[ "$(jq -r '.return? // empty' <<<"$line" 2>/dev/null)" == "$id" ]]; then return 0; fi
+        done
+    done
+    return 1
+}
+# Run a shell script in the guest as root, print its output, return its status
+guest() {
+    local request pid status
+    request=$(jq -nc --arg script "$1" '{execute: "guest-exec", arguments:
+        {path: "/bin/bash", arg: ["-c", $script], "capture-output": true}}')
+    pid=$(agent_request "$request" 10 | jq -e '.return.pid') || return 125
+    while :; do
+        status=$(agent_request "{\"execute\":\"guest-exec-status\",\"arguments\":{\"pid\":$pid}}" 10) || return 125
+        [[ "$(jq -r '.return.exited' <<<"$status")" == true ]] && break
+        sleep 0.5
+    done
+    jq -r '.return["out-data"] // empty' <<<"$status" | base64 -d
+    jq -r '.return["err-data"] // empty' <<<"$status" | base64 -d >&2
+    return "$(jq -r '.return.exitcode // 1' <<<"$status")"
+}
+user_prefix='runuser -u hixos -- env XDG_RUNTIME_DIR=/run/user/1000 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus'
+
+# OVMF mirrors the boot menu to the serial port
+SECONDS=0
+until grep -aq 'HixOS' "$serial"; do
+    kill -0 "$qemu_pid" 2>/dev/null || die "QEMU exited early"
+    (( SECONDS < limit )) || give_up "no boot menu"
+    sleep 1
 done
-echo "test-vm: root shell after $SECONDS s"
-sleep 2
-screenshot 02-root-shell
-# The serial line discipline ends lines with CR LF
-report=$(tr -d '\r' <"$serial" | grep -aE '^ID=|^[0-9]+\.[0-9]+|archisobasedir=') || die "the guest sent no report"
-echo "$report"
-grep -qx 'ID=hixos' <<<"$report" || die "os-release does not say ID=hixos"
-grep -qE -e "${SMOKE_EXPECT:-.}" <<<"$report" || die "no match for: $SMOKE_EXPECT"
+echo "test-vm: boot menu after $SECONDS s"
+for (( i = 0; i < ${SMOKE_ENTRY:-0}; i++ )); do keys down; sleep 0.5; done
+screenshot 01-boot-menu
+keys ret
+
+agent_connect || give_up "the guest agent did not answer"
+echo "test-vm: guest agent after $SECONDS s"
+until guest "$user_prefix systemctl --user is-active -q plasma-plasmashell.service && ! pgrep -x ksplashqml" >/dev/null 2>&1; do
+    if (( SECONDS >= limit )); then
+        guest 'systemctl --failed --no-pager; journalctl -b -p warning --no-pager | tail -n 60' >&2 || true
+        give_up "no Plasma desktop"
+    fi
+    sleep 2
+done
+echo "test-vm: desktop after $SECONDS s"
+# Let the panel draw and late services settle
+sleep 15
+screenshot 02-desktop
+
+guest "$(<"$here/guest-report.sh")" >"$report" || true
+cat -- "$report"
+
+if [[ "${SMOKE_TYPING:-0}" == 1 ]]; then
+    file=/home/hixos/layouts.txt
+    expected='hello привет բարեվ'
+    guest "$user_prefix systemd-run --user --quiet --collect kate --startanon $file" || give_up "cannot start Kate"
+    until guest 'pgrep -x kate' >/dev/null 2>&1; do sleep 1; (( SECONDS < limit )) || give_up "Kate did not start"; done
+    sleep 12
+    type_text 'hello '
+    keys alt-shift
+    type_text 'ghbdtn '
+    keys alt-shift
+    type_text 'barev'
+    screenshot 03-keyboard-layouts
+    # Third switch: back to Latin for the shortcut
+    keys alt-shift ctrl-s
+    sleep 3
+    typed=$(guest "cat $file" 2>/dev/null) || typed='(no file)'
+    if [[ "$typed" == "$expected" ]]; then
+        echo "ok: keyboard layouts = $typed" | tee -a "$report"
+    else
+        screenshot 04-after-save
+        echo "FAIL: keyboard layouts: expected '$expected', got '$typed'" | tee -a "$report"
+    fi
+fi
+
+if grep -q '^FAIL' "$report"; then
+    guest 'journalctl -b -p warning --no-pager | tail -n 80' >"$smoke_dir/journal.txt" 2>&1 || true
+    die "$(grep -c '^FAIL' "$report") check(s) failed"
+fi
+grep -q '^ok:' "$report" || die "the guest sent no report"
+grep -E '^(kernel|cmdline)=' "$report" | grep -qE -e "${SMOKE_EXPECT:-.}" || die "no match for: $SMOKE_EXPECT"
+echo "test-vm: all checks passed"

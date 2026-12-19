@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# Runs inside the test VM as root, sent there by test-vm.sh. Prints one
+# "key=value" line per fact, then "ok" or "FAIL" lines for the checks.
+set -uo pipefail
+export LC_ALL=C.UTF-8
+
+as_user() {
+    runuser -u hixos -- env XDG_RUNTIME_DIR=/run/user/1000 \
+        DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus "$@"
+}
+check() { # name, expected, actual
+    if [[ "$3" == "$2" ]]; then echo "ok: $1 = $3"; else echo "FAIL: $1: expected '$2', got '$3'"; fi
+}
+active() { check "$1" active "$(systemctl is-active "$1")"; }
+user_active() { check "user $1" active "$(as_user systemctl --user is-active "$1")"; }
+
+echo "kernel=$(uname -r)"
+echo "cmdline=$(</proc/cmdline)"
+
+check os-release hixos "$(. /etc/os-release && echo "$ID")"
+check hostname hixos "$(</etc/hostname)"
+check timezone Asia/Yerevan "$(timedatectl show -P Timezone)"
+check locales 'en_US.utf8 ru_RU.utf8' "$(locale -a | grep -E '^(en_US|ru_RU)\.utf8$' | sort | xargs)"
+
+active plasmalogin.service
+active NetworkManager.service
+user_active plasma-plasmashell.service
+user_active pipewire.service
+user_active pipewire-pulse.socket
+user_active wireplumber.service
+
+session=$(loginctl show-user hixos -P Display)
+check 'session type' wayland "$(loginctl show-session "$session" -P Type)"
+check 'session language' ru_RU.UTF-8 "$(as_user systemctl --user show-environment | sed -n 's/^LANG=//p')"
+check 'global theme' org.hixos.desktop "$(as_user kreadconfig6 --file kdeglobals --group KDE --key LookAndFeelPackage)"
+check 'Armenian font' yes "$(fc-list ':lang=hy' family | grep -q Noto && echo yes || echo no)"
+
+check 'failed system units' '' "$(systemctl --failed --plain --no-legend | awk '{print $1}' | xargs)"
+check 'failed user units' '' "$(as_user systemctl --user --failed --plain --no-legend | awk '{print $1}' | xargs)"
