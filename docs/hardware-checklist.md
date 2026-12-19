@@ -29,6 +29,8 @@
 
 ## 3. Система
 
+- [ ] Раскладки us, ru, am (phonetic) переключаются по Alt+Shift, армянские буквы видны
+- [ ] Live-образ на RTX 50 с открытым драйвером nouveau: есть ли изображение, нужен ли `nomodeset`
 - [ ] NVIDIA RTX 50: Plasma на Wayland, частота монитора, сон и пробуждение
 - [ ] Steam и CS2 (нативная версия)
 - [ ] Звук, сеть, Bluetooth, KDE Connect

@@ -21,6 +21,8 @@ installer/            конфиг archinstall, post-install, подпись Lim
 repo/                 PKGBUILD-ы AUR-пакетов → собственный pacman-репозиторий
 branding/             логотип, обои, тема загрузчика, os-release
 scripts/build.sh      сборка ISO → out/
+scripts/build-packages.sh  сборка пакетов из repo/ в локальный репозиторий
+scripts/guest-report.sh    проверки внутри VM
 scripts/test-vm.sh    запуск ISO в QEMU (UEFI, OVMF)
 docs/decisions.md     журнал решений: что выбрали и почему
 docs/superpowers/plans/     общий план и задачи по фазам
@@ -42,7 +44,7 @@ docs/hardware-checklist.md  проверки на реальном ПК с live-
 - Если нужен sudo-пароль или установка чего-то на хост, не обходи это: дай мне готовую команду, я выполню её сам.
 
 ## Где работаем
-- **Ноутбук (Windows, репозиторий на exFAT)**: основное место правок. ISO здесь не собираем. Права и симлинки на диске не хранятся, они живут в индексе git: новому скрипту нужен `git update-index --chmod=+x`.
+- **Ноутбук (Windows, репозиторий на exFAT)**: основное место правок. ISO здесь не собираем. Права и симлинки на диске не хранятся, они живут в индексе git: новому скрипту нужен `git update-index --chmod=+x`. После `git reset` симлинки надо добавить заново, перед push запускай `check-modes.sh`.
 - **GitHub Actions**: сборка, пакеты, smoke-тест.
 - **Игровой ПК**: установка, дуалбут и Secure Boot, см. `docs/testing-on-gaming-pc.md`.
 - **Облачная сессия**: по желанию, правила ниже.
@@ -99,7 +101,8 @@ gh api repos/Hixenov/HixOS/actions/runs/<id>/jobs
 3. «Готово» говори только с доказательствами: лог сборки, скриншот, вывод команды.
 4. Всё, что в VM не проверить (NVIDIA, Steam/CS2, Secure Boot на железе, TradingView MCP), записывай в `docs/hardware-checklist.md`.
 5. Каждое заметное решение — одной строкой в `docs/decisions.md`.
-6. Одна логическая правка — один коммит (Conventional Commits: feat:, fix:, docs:, chore:).
+6. Работаем в `main`, новых веток не создаём. Исключение: `ci-screenshots`, её ведёт CI.
+7. Одна логическая правка — один коммит (Conventional Commits: feat:, fix:, docs:, chore:).
 
 ## Ключевые решения по системе
 - База: Arch Linux + archiso. В os-release: `ID=hixos`, `ID_LIKE=arch`.
