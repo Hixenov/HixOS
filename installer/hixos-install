@@ -275,7 +275,7 @@ rm -f -- "$tmp/creds.json"
 [[ -x "$target/usr/bin/plasmalogin" ]] || { echo "archinstall не поставил систему" >&2; exit 1; }
 
 "$share/post-install.sh" "$target" "$(blkid -s UUID -o value "$root_dev")" \
-    "$(blkid -s PARTUUID -o value "$esp_dev")" "$fallback" "$windows"
+    "$(blkid -s PARTUUID -o value "$esp_dev")" "$fallback" "$windows" "$user"
 
 release_target
 trap cleanup EXIT

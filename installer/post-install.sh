@@ -3,7 +3,7 @@
 # system with the new one mounted at $1. Formats nothing.
 set -euo pipefail
 
-target=$1 root_uuid=$2 esp_partuuid=$3 fallback=$4 windows=$5
+target=$1 root_uuid=$2 esp_partuuid=$3 fallback=$4 windows=$5 user=$6
 chroot() { arch-chroot "$target" "$@"; }
 step() { echo "==> $*"; }
 
@@ -11,6 +11,11 @@ step "Локаль, консоль, pacman"
 sed -i 's/^#\(en_US.UTF-8 UTF-8\)/\1/' "$target/etc/locale.gen"
 chroot locale-gen
 printf 'KEYMAP=us\nFONT=ter-v18n\n' >"$target/etc/vconsole.conf"
+
+step "Настройки пользователя"
+# archinstall creates the user before it installs our packages, so the home
+# folder misses the files that they put into /etc/skel
+chroot runuser -u "$user" -- cp -rT --update=none /etc/skel "/home/$user"
 
 step "Загрузка: shim, Limine, ядра"
 install -d "$target/etc/hixos" "$target/etc/kernel"
