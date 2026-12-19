@@ -4,7 +4,7 @@
 set -euo pipefail
 
 cd "$(git rev-parse --show-toplevel)"
-git() { command git -c core.quotePath=false "$@"; }
+export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.quotePath GIT_CONFIG_VALUE_0=false
 
 errors=0
 fail() {

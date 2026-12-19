@@ -26,7 +26,8 @@ iso=$(realpath -- "$1")
 [[ -f "$iso" ]] || die "no such file: $1"
 
 # Arch paths first, then Debian/Ubuntu
-code= vars=
+code=''
+vars=''
 for pair in \
     /usr/share/edk2/x64/OVMF_CODE.4m.fd:/usr/share/edk2/x64/OVMF_VARS.4m.fd \
     /usr/share/OVMF/OVMF_CODE_4M.fd:/usr/share/OVMF/OVMF_VARS_4M.fd; do
@@ -93,7 +94,7 @@ type_line() {
                 '/') key=slash ;;
                 '-') key=minus ;;
                 '=') key=equal ;;
-                '.') key=dot ;;
+                '.') key='dot' ;;
                 ';') key=semicolon ;;
                 '>') key=shift-dot ;;
                 '^') key=shift-6 ;;
