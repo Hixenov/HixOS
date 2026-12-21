@@ -2,9 +2,10 @@
 
 Дистрибутив на базе Arch Linux для игр, разработки и трейдинга. Собирается через [archiso](https://wiki.archlinux.org/title/Archiso).
 
-**Состояние: фаза 2.** Собирается live-образ с Plasma 6 на Wayland: русский язык, раскладки us, ru и am (phonetic) по Alt+Shift, терминал Ghostty с Fish, Firefox, KDE Connect. Ядра `linux` и `linux-lts`, только UEFI. Установщика пока нет, ставить HixOS ещё рано.
+**Состояние: фаза 3.** Собирается live-образ с Plasma 6 на Wayland: русский язык, раскладки us, ru и am (phonetic) по Alt+Shift, терминал Ghostty с Fish, Firefox, KDE Connect. Ядра `linux` и `linux-lts`, только UEFI. Есть установщик: Btrfs, снапшоты в меню загрузки, дуалбут с Windows и Secure Boot. Он проверен только в VM, на настоящем ПК ещё нет. Драйвера NVIDIA и игр пока нет, они в фазе 4.
 
 - План по фазам: [docs/superpowers/plans/2026-12-19-hixos.md](docs/superpowers/plans/2026-12-19-hixos.md)
+- Установка рядом с Windows: [docs/install.md](docs/install.md)
 - Решения: [docs/decisions.md](docs/decisions.md)
 - Тесты на игровом ПК: [docs/testing-on-gaming-pc.md](docs/testing-on-gaming-pc.md)
 - Проверки на железе: [docs/hardware-checklist.md](docs/hardware-checklist.md)
@@ -19,6 +20,10 @@ sha256sum -c *.iso.sha256
 ```
 
 Вручную, на Arch Linux с правами root и пакетами `archiso base-devel librsvg`: `./scripts/build.sh`.
+
+## Проверка установки
+
+Задание `install` в workflow `build` ставит HixOS в QEMU рядом с заменой Windows и на второй диск. Оно сверяет диск Windows до и после, загружает систему с Secure Boot, ломает её и возвращает из снапшота. Логи и снимки лежат в артефактах `install-*`.
 
 ## Проверка Secure Boot
 
