@@ -90,7 +90,7 @@ jobs:
             out/*.iso
             out/*.iso.sha256
           if-no-files-found: error
-          retention-days: 3
+          retention-days: 1
           compression-level: 0
 
   smoke:
