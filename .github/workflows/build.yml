@@ -83,7 +83,15 @@ jobs:
         with:
           path: pkg-cache
           key: ${{ steps.pkg-cache.outputs.cache-primary-key }}
+      # Later jobs take the ISO from the cache: it has its own 10 GB limit,
+      # while a full artifact storage quota would stop every test
+      - uses: actions/cache/save@v6
+        with:
+          path: out
+          key: iso-${{ github.run_id }}-${{ github.run_attempt }}
+      # Only for downloading by hand
       - uses: actions/upload-artifact@v7
+        continue-on-error: true
         with:
           name: iso
           path: |
@@ -104,10 +112,12 @@ jobs:
       - name: Install QEMU
         run: pacman -Syu --noconfirm --needed qemu-base edk2-ovmf socat jq
       - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v8
+      - uses: actions/cache/restore@v6
         with:
-          name: iso
           path: out
+          key: iso-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: iso-${{ github.run_id }}-
+          fail-on-cache-miss: true
       - name: Verify the checksum
         id: checksum
         run: cd out && sha256sum -c -- *.sha256
@@ -138,8 +148,14 @@ jobs:
             echo "smoke: ${{ job.status }}"
           } >smoke/RUN.txt
           cat smoke/RUN.txt
+      - uses: actions/cache/save@v6
+        if: always()
+        with:
+          path: smoke
+          key: shots-smoke-${{ github.run_id }}-${{ github.run_attempt }}
       - uses: actions/upload-artifact@v7
         if: always()
+        continue-on-error: true
         with:
           name: smoke
           path: smoke
@@ -162,16 +178,24 @@ jobs:
           pacman -Syu --noconfirm --needed qemu-base edk2-ovmf edk2-shell socat jq \
             mtools dosfstools ntfsprogs gptfdisk virt-firmware
       - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v8
+      - uses: actions/cache/restore@v6
         with:
-          name: iso
           path: out
+          key: iso-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: iso-${{ github.run_id }}-
+          fail-on-cache-miss: true
       - name: Install HixOS next to Windows
         env:
           SCENARIO: ${{ matrix.scenario }}
         run: scripts/test-install.sh "$SCENARIO" "install/$SCENARIO" out/*.iso
+      - uses: actions/cache/save@v6
+        if: always() && hashFiles('install/**') != ''
+        with:
+          path: install
+          key: shots-install-${{ matrix.scenario }}-${{ github.run_id }}-${{ github.run_attempt }}
       - uses: actions/upload-artifact@v7
         if: always()
+        continue-on-error: true
         with:
           name: install-${{ matrix.scenario }}
           path: install
@@ -187,15 +211,25 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v8
+      # From the cache, not artifacts, see the build job
+      - uses: actions/cache/restore@v6
         with:
-          name: smoke
           path: smoke
-      - uses: actions/download-artifact@v8
+          key: shots-smoke-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: shots-smoke-${{ github.run_id }}-
+          fail-on-cache-miss: true
+      - uses: actions/cache/restore@v6
         with:
-          pattern: install-*
-          path: smoke
-          merge-multiple: true
+          path: install
+          key: shots-install-dualboot-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: shots-install-dualboot-${{ github.run_id }}-
+      - uses: actions/cache/restore@v6
+        with:
+          path: install
+          key: shots-install-second-disk-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: shots-install-second-disk-${{ github.run_id }}-
+      - name: Put the install screenshots next to the smoke ones
+        run: if [[ -d install ]]; then cp -r install/. smoke/; fi
       - name: Replace the ci-screenshots branch
         working-directory: smoke
         env:
