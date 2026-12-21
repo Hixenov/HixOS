@@ -268,8 +268,10 @@ log "restore the snapshot"
 guest 'export LC_ALL=C.UTF-8; cd /run; mkfifo answers; exec 3<>answers; : >restore.log
     timeout -k 5 300 limine-snapper-restore <&3 >restore.log 2>&1 &
     answer() { for _ in {1..120}; do grep -qF "$1" restore.log && break; sleep 0.5; done; echo "$2" >&3; }
+    # The prompts are translated, so look for the parts that are not
     answer "[r/l/c]" r
-    answer "Description for backup" ""
+    answer "@: " ""
+    answer "[Y/n]" n
     status=0; wait $! || status=$?
     cat restore.log; exit $status' >"$smoke_dir/restore.log" 2>&1 || echo "FAIL: limine-snapper-restore" | tee -a "$report"
 stop_vm
