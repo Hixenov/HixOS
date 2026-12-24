@@ -23,7 +23,7 @@ sha256sum -c *.iso.sha256
 
 ## VM на Windows
 
-`scripts/hyperv-vm.ps1 -Tag <черновик>` скачивает ISO из черновика GitHub Release и создаёт машину Hyper-V с диском-файлом. Черновик создаёт workflow `draft-release` из ISO готового прогона `build`.
+`scripts/hyperv-vm.ps1 -Tag <черновик>` скачивает ISO из черновика GitHub Release и создаёт машину Hyper-V с диском-файлом. С `-SwapIso` запускает уже созданную машину с нового ISO, диск не меняется. Черновик создаёт workflow `draft-release` из ISO готового прогона `build`.
 
 ## Проверка установки
 
