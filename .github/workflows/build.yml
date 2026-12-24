@@ -175,7 +175,18 @@ jobs:
     container:
       image: archlinux:latest
       options: --privileged
+      # Big programs of the runner that nobody needs here, see the next step
+      volumes:
+        - /usr/local/lib/android:/host/android
+        - /usr/share/dotnet:/host/dotnet
+        - /opt/ghc:/host/ghc
     steps:
+      # The disk of the VM with all programs does not fit otherwise
+      - name: Free disk space
+        run: |
+          df -h /
+          rm -rf /host/*/*
+          df -h /
       - name: Install tools
         run: |
           pacman -Syu --noconfirm --needed qemu-base edk2-ovmf edk2-shell socat jq \
