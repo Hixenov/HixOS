@@ -46,7 +46,9 @@ jobs:
       - name: Create the draft
         run: |
           commit=$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID" --jq .head_sha)
-          gh release create "vm-test-$RUN_ID" --draft --prerelease --target "$commit" \
+          # No --target: GitHub refuses a commit whose workflow files differ from
+          # those on main
+          gh release create "vm-test-$RUN_ID" --draft --prerelease \
             --title "Test ISO, run $RUN_ID" \
             --notes "Commit $commit. For a virtual machine: scripts/hyperv-vm.ps1" \
             out/*.iso.part* out/*.iso.sha256
