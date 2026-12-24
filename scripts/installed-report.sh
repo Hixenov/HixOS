@@ -4,6 +4,7 @@ set -uo pipefail
 export LC_ALL=C.UTF-8
 # dualboot: everything is installed, second-disk: only the desktop
 scenario=${scenario:-dualboot}
+encrypted=${encrypted:-yes}
 
 check() { # name, expected, actual
     if [[ "$3" == "$2" ]]; then echo "ok: $1 = $3"; else echo "FAIL: $1: expected '$2', got '$3'"; fi
@@ -18,6 +19,16 @@ check locales 'en_US.utf8 ru_RU.utf8' "$(locale -a | grep -E '^(en_US|ru_RU)\.ut
 for unit in plasmalogin NetworkManager limine-snapper-sync snapper-cleanup.timer; do
     check "$unit" active "$(systemctl is-active "$unit")"
 done
+if [[ "$encrypted" == yes ]]; then
+    check 'the system is encrypted' 'crypt LUKS2' \
+        "$(lsblk -dno TYPE "$(findmnt -nvo SOURCE /)") $(cryptsetup status hixos-root | awk '/type:/ {print $2}')"
+    container=$(cryptsetup status hixos-root | awk '/device:/ {print $2}')
+    check 'keys of the disk: passphrase and recovery key' '2 1' \
+        "$(cryptsetup luksDump "$container" | grep -cE '^ +[0-9]+: luks2$') $(cryptsetup luksDump "$container" | grep -c systemd-recovery)"
+    check 'TRIM works' yes "$(yes_if grep -w discards <(cryptsetup status hixos-root))"
+else
+    check 'the system is not encrypted' part "$(lsblk -dno TYPE "$(findmnt -nvo SOURCE /)")"
+fi
 check 'root subvolume' '/@' "$(findmnt -no FSROOT /)"
 check 'other subvolumes' '/@home /@log /@pkg' \
     "$({ findmnt -no FSROOT /home; findmnt -no FSROOT /var/log; findmnt -no FSROOT /var/cache/pacman/pkg; } | xargs)"

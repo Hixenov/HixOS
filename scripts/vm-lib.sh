@@ -63,11 +63,11 @@ keys() { # QEMU key names, one at a time
     local key
     for key in "$@"; do echo "sendkey $key 30"; sleep 0.15; done | monitor
 }
-type_text() { # lower-case Latin letters and spaces
+type_text() { # lower-case Latin letters, spaces and dashes
     local i char names=()
     for (( i = 0; i < ${#1}; i++ )); do
         char=${1:i:1}
-        [[ "$char" == ' ' ]] && char=spc
+        case "$char" in ' ') char=spc ;; -) char=minus ;; esac
         names+=("$char")
     done
     keys "${names[@]}"

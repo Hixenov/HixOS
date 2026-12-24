@@ -134,6 +134,60 @@ wait_system() { # screenshot name: wait for a finished boot
     sleep 8
     screenshot "$1"
 }
+# ---------- the passphrase of the disk ----------
+prompt_visible() { # text on a black screen, that is the console of the kernel
+    { echo "screendump $tmp/screen.ppm"; sleep 1; } | monitor
+    python - "$tmp/screen.ppm" <<'PYTHON'
+import sys
+# P6, the size, the depth, then three bytes for each pixel. Green is enough.
+green = open(sys.argv[1], 'rb').read().split(b'\n', 3)[3][1::3]
+black = green.count(0) / len(green)
+sys.exit(not (0.95 < black < 0.9998))
+PYTHON
+}
+wait_prompt() { # the same twice, so not a message that passes by
+    local until=$((SECONDS + 120)) seen=0
+    while (( seen < 2 )); do
+        (( SECONDS < until )) || return 1
+        if prompt_visible; then seen=$((seen + 1)); else seen=0; fi
+    done
+}
+unlock() { # what to type; nothing to do for a system without encryption
+    [[ "$encrypted" == yes ]] || return 0
+    local i
+    for i in 1 2 3; do
+        wait_prompt || give_up "no question about the disk"
+        type_text "$1"
+        keys ret
+        # Keys pressed too early are lost, so look whether the system starts
+        if limit=60 agent_connect; then return 0; fi
+        echo "unlock: attempt $i did not work" >&2
+    done
+    give_up "the disk does not open"
+}
+# Is the name of a file somewhere on the disk? Skips the holes of the image.
+on_disk() { # image, text
+    python - "$1" "$2" <<'PYTHON'
+import os, sys
+text = sys.argv[2].encode()
+found = False
+with open(sys.argv[1], 'rb', buffering=0) as image:
+    size, position = os.fstat(image.fileno()).st_size, 0
+    while not found:
+        try:
+            position = os.lseek(image.fileno(), position, os.SEEK_DATA)
+        except OSError:
+            break
+        end, tail = os.lseek(image.fileno(), position, os.SEEK_HOLE), b''
+        image.seek(position)
+        while position < end and not found:
+            block = image.read(min(1 << 24, end - position))
+            position += len(block)
+            found = text in tail + block
+            tail = block[-len(text):]
+print('yes' if found else 'no')
+PYTHON
+}
 run_installer() { # log name, answers line by line
     local name=$1 answers status=0
     shift
@@ -170,8 +224,12 @@ guest "efibootmgr --quiet --create --disk /dev/vda --part 1 --label 'Windows Boo
 # Dual boot gets all programs and the driver for a made-up RTX 5080, the other
 # scenario only the desktop and the card of the VM
 user_answers=(tester 'correct horse' 'correct horse' '')
+passphrase='open the test disk'
 fake_card=
+# Dual boot is encrypted, because Enter means yes. The other one is not.
 if [[ "$scenario" == dualboot ]]; then
+    encrypted=yes
+    user_answers=('' "$passphrase" "$passphrase" "${user_answers[@]}")
     user_answers+=(да)
     fake_card=HIXOS_PCI_DIR=/tmp/pci
     guest 'mkdir -p /tmp/pci/1; cd /tmp/pci/1; echo 0x030000 >class; echo 0x10de >vendor; echo 0x2c02 >device'
@@ -199,6 +257,9 @@ if [[ "$scenario" == dualboot ]]; then
     expect_refusal refuse-reserved-as-boot 'служебный раздел Windows' да vda5 vda2
     expect_refusal refuse-whole-disk 'не раздел' да vda
     expect_refusal refuse-same-partition 'разные разделы' да vda5 vda5
+    expect_refusal refuse-short-passphrase 'слишком короткий' да vda5 vda4 vda1 да 'short one'
+    expect_refusal refuse-russian-passphrase 'только английские' да vda5 vda4 vda1 да 'длинный русский пароль'
+    expect_refusal refuse-short-password 'пароль слишком короткий' да vda5 vda4 vda1 нет tester 1234567
     expect_refusal refuse-wrong-name 'нужно было набрать' да vda5 vda4 vda1 "${user_answers[@]}" vda4
     expect_refusal refuse-esp-write 'отменено' да vda5 vda4 vda1 "${user_answers[@]}" vda5 vda4 нет
     # In a mount namespace of its own, where the desktop does not look into it
@@ -207,17 +268,23 @@ if [[ "$scenario" == dualboot ]]; then
     expect_refusal refuse-full-esp 'на ESP мало места' да vda5 vda4 vda1
     guest "unshare --mount bash -ec 'mount /dev/vda1 /tmp/e; rm /tmp/e/filler; umount /tmp/e'"
 else
-    user_answers+=(нет)
+    encrypted=no
+    user_answers=(нет "${user_answers[@]}" нет)
 fi
 
 log "installation"
 if [[ "$scenario" == dualboot ]]; then last=да; else last=$esp; fi
-if ! run_installer install да "$root" "$boot" "$esp" "${user_answers[@]}" "$root" "$boot" "$last"; then
+if ! run_installer install да "$root" "$boot" "$esp" "${user_answers[@]}" "$root" "$boot" "$last" записал; then
     tail -n 60 "$smoke_dir/install.log"
     guest 'cat /var/log/archinstall/install.log' >"$smoke_dir/archinstall.log" 2>/dev/null || true
     give_up "the installation failed"
 fi
 echo "ok: installation" | tee -a "$report"
+recovery_key=$(grep -oE '[a-z]{8}(-[a-z]{8}){7}' "$smoke_dir/install.log" || true)
+verify 'recovery key on the screen' "$encrypted" "$([[ -n "$recovery_key" ]] && echo yes || echo no)"
+verify 'type of the system partition' "$([[ $encrypted == yes ]] && echo crypto_LUKS || echo btrfs)" \
+    "$(guest "blkid -p -s TYPE -o value /dev/$root")"
+verify 'the installer locked the disk again' no "$(guest '[ -e /dev/mapper/hixos-root ] && echo yes || echo no')"
 guest 'efibootmgr -v' >"$smoke_dir/efibootmgr.txt"
 stop_vm
 
@@ -244,8 +311,25 @@ screenshot 19-chooser-windows
 keys left ret
 sleep 1.5
 screenshot 20-limine-menu
+if [[ $encrypted == yes ]]; then
+    log "passphrase of the disk: a long wait, a wrong one, then the recovery key"
+    wait_prompt || give_up "no question about the disk"
+    # systemd gives up on an ordinary disk after 90 s
+    sleep 100
+    screenshot 26-disk-passphrase
+    type_text 'not the right one'
+    keys ret
+    sleep 8
+    screenshot 27-wrong-passphrase
+    # Not in $(...): the connection belongs to this shell
+    if limit=5 agent_connect; then opened=yes; else opened=no; fi
+    verify 'the wrong passphrase does not open the disk' no "$opened"
+fi
+unlock "$recovery_key"
 wait_system 21-login-screen
-guest "scenario=$scenario; $(<"$here/installed-report.sh")" | tee -a "$report"
+marker=marker-$(od -An -N 16 -tx1 /dev/urandom | tr -d ' \n')
+guest "touch /home/tester/$marker; sync"
+guest "scenario=$scenario; encrypted=$encrypted; $(<"$here/installed-report.sh")" | tee -a "$report"
 guest 'cat /boot/limine.conf' >"$smoke_dir/limine.conf"
 guest 'cat /etc/hixos/secureboot/mok.crt' >"$tmp/mok.crt"
 guest 'stat -c "%a %U" /etc/hixos/secureboot/mok.key' | { read -r mode; verify 'private key permissions' '600 root' "$mode"; }
@@ -426,6 +510,11 @@ log "Secure Boot with the key of the installed system"
 virt-fw-vars --loglevel warning --inplace "$tmp/vars.fd" --enroll-microsoft --secure-boot \
     --add-mok 605dab50-e046-4300-abb6-3dd810dd8b23 "$tmp/mok.crt"
 start_vm 3-secure-boot
+wait_chooser 0
+keys ret
+sleep 4
+keys ret
+unlock "$passphrase"
 wait_system 30-broken-system
 secure_boot='od -An -tu1 -j4 -N1 /sys/firmware/efi/efivars/SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c | tr -d " "'
 verify 'Secure Boot is on' 1 "$(guest "$secure_boot")"
@@ -451,6 +540,7 @@ sleep 1
 keys down
 screenshot 32-snapshot-entry
 keys ret
+unlock "$passphrase"
 wait_system 33-in-snapshot
 guest 'cat /proc/cmdline; findmnt -no FSTYPE,SOURCE /; ls -l /usr/bin/plasmalogin' >"$smoke_dir/in-snapshot.txt" 2>&1 || true
 verify 'root is a writable layer over the snapshot' overlay "$(guest 'findmnt -no FSTYPE /')"
@@ -477,6 +567,7 @@ keys ret
 sleep 4
 # The second kernel, for a day when the first one does not work
 keys down ret
+unlock "$passphrase"
 wait_system 40-restored
 verify 'the spare kernel' yes "$(guest 'uname -r' | sed 's/.*-lts.*/yes/')"
 verify 'root after the restore' btrfs "$(guest 'findmnt -no FSTYPE /')"
@@ -491,6 +582,9 @@ guest 'efibootmgr -q -n "$(efibootmgr | sed -nE "s/^Boot([0-9A-F]{4})\*? HixOS P
     systemd-run --quiet --on-active=1 systemctl reboot'
 verify 'the firmware starts the previous loader' yes \
     "$(wait_serial 'starting Boot[0-9A-F]+ "HixOS Previous Loader"' 120 "$offset" && echo yes || echo no)"
+sleep 4
+keys ret
+unlock "$passphrase"
 wait_system 41-previous-loader
 verify 'Secure Boot with the previous loader' 1 "$(guest "$secure_boot")"
 guest hixos-boot-deploy >"$smoke_dir/deploy-old.log" 2>&1 || echo "FAIL: hixos-boot-deploy after the restore" | tee -a "$report"
@@ -528,6 +622,11 @@ screenshot 52-windows-in-limine
 keys ret
 windows_starts 'Limine'
 quit_vm
+
+log "a file of the user on the disk"
+# Without encryption it has to be there, otherwise this check proves nothing
+verify 'anyone can read the disk' "$([[ $encrypted == yes ]] && echo no || echo yes)" \
+    "$(on_disk "$([[ "$scenario" == dualboot ]] && echo "$windows" || echo "$linux")" "$marker")"
 
 log "Windows files at the end"
 verify 'partition table at the end' "$table_before" "$(partition_table)"

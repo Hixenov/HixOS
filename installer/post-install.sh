@@ -3,7 +3,7 @@
 # system with the new one mounted at $1. Formats nothing.
 set -euo pipefail
 
-target=$1 root_uuid=$2 esp_partuuid=$3 fallback=$4 windows=$5 user=$6 only_nvidia=$7
+target=$1 root_options=$2 esp_partuuid=$3 fallback=$4 windows=$5 user=$6 only_nvidia=$7
 chroot() { arch-chroot "$target" "$@"; }
 step() { echo "==> $*"; }
 
@@ -30,7 +30,7 @@ chroot systemctl enable firewalld.service
 step "Загрузка: shim, Limine, ядра"
 install -d "$target/etc/hixos" "$target/etc/kernel"
 printf 'ESP_PARTUUID=%s\nFALLBACK=%s\nMENU=%s\n' "$esp_partuuid" "$fallback" "$windows" >"$target/etc/hixos/boot.conf"
-echo "rw root=UUID=$root_uuid rootflags=subvol=/@ quiet" >"$target/etc/kernel/cmdline"
+echo "rw $root_options rootflags=subvol=/@ quiet" >"$target/etc/kernel/cmdline"
 if [[ "$only_nvidia" == yes ]]; then
     install -d "$target/etc/mkinitcpio.conf.d"
     cat >"$target/etc/mkinitcpio.conf.d/zz-nvidia.conf" <<'CONF'

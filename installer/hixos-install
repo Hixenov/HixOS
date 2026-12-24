@@ -5,6 +5,8 @@ set -euo pipefail
 
 share=/usr/share/hixos-installer
 target=/mnt
+# Name of the unlocked system partition, here and at every start
+crypt_name=hixos-root
 guid_esp=c12a7328-f81f-11d2-ba4b-00a0c93ec93b
 guid_msr=e3c9e316-0b5c-4db8-817d-f92df00215ae
 guid_winre=de94bba4-06d1-4d40-a16a-bfd50179d6ac
@@ -32,6 +34,11 @@ confirm() { # prompt, exact text
     [[ "$answer" == "$2" ]] || die "отменено: нужно было набрать «$2»"
 }
 
+only_ascii() { # in the C locale a range means byte values
+    local LC_ALL=C
+    [[ "$1" =~ ^[\ -~]*$ ]]
+}
+
 prop() { lsblk -dnro "$2" -- "$1" 2>/dev/null | head -n 1; }
 signature() { blkid -p -s TYPE -o value -- "$1" 2>/dev/null || true; }
 disk_of() { prop "$1" PKNAME; }
@@ -44,6 +51,8 @@ check_partition() { # device
     local used
     used=$(lsblk -nro MOUNTPOINTS -- "$1" | tr -d '[:space:]')
     [[ -z "$used" ]] || die "$1 сейчас используется: $used"
+    # An unlocked LUKS container or LVM, mounted or not
+    (( $(lsblk -nro NAME -- "$1" | wc -l) == 1 )) || die "$1 сейчас открыт другой программой, закрой его"
     [[ "$(disk_of "$1")" != "$live_disk" ]] || die "$1 находится на носителе с этим образом"
 }
 check_format_target() { # device, minimum size
@@ -110,11 +119,17 @@ release_target() { # stop leftovers of the installation and unmount
     umount -R --lazy "$target"
 }
 
+lock() { # the system partition again
+    [[ -e "/dev/mapper/$crypt_name" ]] || return 0
+    cryptsetup close "$crypt_name" 2>/dev/null || cryptsetup close --deferred "$crypt_name" || true
+}
+
 (( EUID == 0 )) || { echo "Запусти через sudo: sudo hixos-install" >&2; exit 1; }
 [[ -d /sys/firmware/efi/efivars ]] || die "система загружена не через UEFI"
 [[ -d /run/archiso ]] || die "установщик работает только в live-образе HixOS"
 live_source=$(findmnt -no SOURCE /run/archiso/bootmnt 2>/dev/null || true)
 live_disk=$([[ -b "$live_source" ]] && disk_of "$live_source" || true)
+[[ ! -e "/dev/mapper/$crypt_name" ]] || die "открыт раздел прошлой установки, перезагрузи live-систему"
 ! mountpoint -q "$target" || die "$target занят, размонтируй его"
 
 cat <<'TEXT'
@@ -162,7 +177,7 @@ esp_format=no windows_esp=no fallback=no
 tmp=$(mktemp -d)
 cleanup() {
     ! mountpoint -q "$tmp/esp" || unmount "$tmp/esp"
-    rm -f -- "$tmp/config.json" "$tmp/creds.json"
+    rm -f -- "$tmp/config.json" "$tmp/creds.json" "$tmp/passphrase"
     rmdir -- "$tmp/esp" "$tmp" 2>/dev/null || true
 }
 trap cleanup EXIT
@@ -189,6 +204,31 @@ case "$(signature "$esp_dev")" in
         ;;
     *) die "$esp_dev не FAT32, это не похоже на ESP" ;;
 esac
+
+title "Шифрование"
+cat <<'TEXT'
+Без шифрования файлы и сессии браузера прочитает любой, к кому попадёт диск.
+С шифрованием при каждом включении ПК сначала вводится пароль диска. Windows,
+/boot и ESP не шифруются. Если потерять и пароль, и ключ восстановления, данные
+не вернёт никто.
+TEXT
+ask 'Зашифровать систему? [да/нет, Enter — да]: '
+case "${answer:-да}" in
+    да) encrypt=yes ;;
+    нет) encrypt=no ;;
+    *) die "нужно было набрать «да» или «нет»" ;;
+esac
+passphrase=
+if [[ $encrypt == yes ]]; then
+    echo "Пароль диска: не меньше 12 символов, например четыре случайных слова."
+    ask_secret 'Пароль диска: '
+    passphrase=$answer
+    # At the start of the computer there is only the English layout
+    only_ascii "$passphrase" || die "в пароле диска можно только английские буквы, цифры и знаки: другой раскладки при включении нет"
+    (( ${#passphrase} >= 12 )) || die "пароль диска слишком короткий, нужно не меньше 12 символов"
+    ask_secret 'Пароль диска ещё раз: '
+    [[ "$answer" == "$passphrase" ]] || die "пароли диска не совпали"
+fi
 
 title "Пользователь"
 ask 'Имя пользователя (латиницей, маленькими буквами): '
@@ -241,6 +281,7 @@ else
     echo "  ESP:     $(describe "$esp_dev") — добавится папка EFI/hixos, копия ESP сохранится"
 fi
 echo "Windows: $([[ $windows == yes ]] && echo 'найдена, будет меню выбора системы' || echo 'не найдена')"
+echo "Шифрование: $([[ $encrypt == yes ]] && echo 'система зашифрована, пароль при каждом включении' || echo 'НЕТ, диск сможет прочитать кто угодно')"
 echo "Видеокарта: $(hixos-gpu | paste -sd ';' | sed 's/;/; /g')"
 echo "Программы: $([[ $programs == yes ]] && echo 'игры, разработка, приложения' || echo 'только рабочий стол')"
 echo
@@ -268,11 +309,30 @@ failed() {
     echo "Установка прервалась. Разделы системы и /boot уже отформатированы." >&2
     echo "Windows и её файлы не изменены. Журнал: /var/log/archinstall/install.log" >&2
     if mountpoint -q "$target"; then release_target || true; fi
+    lock
     cleanup
 }
 trap failed EXIT
 wipefs --all --quiet -- "$root_dev" "$boot_dev"
+root_options=
+recovery_key=
+if [[ $encrypt == yes ]]; then
+    # A file in memory, without a newline at the end. Gone right after its use.
+    (umask 077; printf '%s' "$passphrase" >"$tmp/passphrase")
+    passphrase='' answer=''
+    cryptsetup luksFormat --batch-mode --type luks2 --label HixOS-crypt --key-file "$tmp/passphrase" "$root_dev"
+    # TRIM shows which blocks are free, but not what is in the others. Without it
+    # the SSD gets slower.
+    cryptsetup open --key-file "$tmp/passphrase" --allow-discards --persistent "$root_dev" "$crypt_name"
+    recovery_key=$(systemd-cryptenroll --unlock-key-file="$tmp/passphrase" --recovery-key "$root_dev" 2>/dev/null)
+    rm -f -- "$tmp/passphrase"
+    [[ "$recovery_key" =~ ^[a-z]{8}(-[a-z]{8}){7}$ ]] || { echo "не получился ключ восстановления" >&2; exit 1; }
+    # With this name systemd waits for the passphrase as long as it takes
+    root_options="rd.luks.name=$(blkid -s UUID -o value "$root_dev")=$crypt_name root=/dev/mapper/$crypt_name"
+    root_dev=/dev/mapper/$crypt_name
+fi
 mkfs.btrfs --quiet --force --label HixOS "$root_dev"
+[[ $encrypt == yes ]] || root_options="root=UUID=$(blkid -s UUID -o value "$root_dev")"
 mkfs.fat -F 32 -n HIXBOOT "$boot_dev" >/dev/null
 [[ $esp_format == no ]] || mkfs.fat -F 32 -n ESP "$esp_dev" >/dev/null
 
@@ -310,11 +370,24 @@ archinstall --config "$tmp/config.json" --creds "$tmp/creds.json" --silent \
 rm -f -- "$tmp/creds.json"
 [[ -x "$target/usr/bin/plasmalogin" ]] || { echo "archinstall не поставил систему" >&2; exit 1; }
 
-"$share/post-install.sh" "$target" "$(blkid -s UUID -o value "$root_dev")" \
+"$share/post-install.sh" "$target" "$root_options" \
     "$(blkid -s PARTUUID -o value "$esp_dev")" "$fallback" "$windows" "$user" "$only_nvidia"
 
 release_target
+lock
 trap cleanup EXIT
+if [[ -n "$recovery_key" ]]; then
+    title "Ключ восстановления"
+    cat <<TEXT
+Он открывает диск, если забудешь пароль. Больше он нигде не появится.
+Перепиши его или сфотографируй и храни отдельно от этого ПК:
+
+    $recovery_key
+
+TEXT
+    answer=
+    until [[ "$answer" == записал ]]; do ask 'Когда сохранишь, напиши «записал»: '; done
+fi
 cat <<'TEXT'
 
 HixOS установлен. Вынь флешку и перезагрузи ПК.
