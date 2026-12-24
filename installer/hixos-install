@@ -83,6 +83,14 @@ holders() { # processes that use the new system: "pid name"
         if [[ $found == yes ]]; then echo "${dir#/proc/} $(cat -- "$dir/comm" 2>/dev/null)"; fi
     done
 }
+unmount() { # the desktop looks into every new mount and can hold it for a moment
+    local i
+    for (( i = 0; i < 10; i++ )); do
+        if umount "$1" 2>/dev/null; then return 0; fi
+        sleep 1
+    done
+    umount "$1"
+}
 release_target() { # stop leftovers of the installation and unmount
     local i pid name
     sync -f "$target"
@@ -153,7 +161,7 @@ check_partition "$esp_dev"
 esp_format=no windows_esp=no fallback=no
 tmp=$(mktemp -d)
 cleanup() {
-    ! mountpoint -q "$tmp/esp" || umount "$tmp/esp"
+    ! mountpoint -q "$tmp/esp" || unmount "$tmp/esp"
     rm -f -- "$tmp/config.json" "$tmp/creds.json"
     rmdir -- "$tmp/esp" "$tmp" 2>/dev/null || true
 }
@@ -169,7 +177,7 @@ case "$(signature "$esp_dev")" in
             [[ ! -e "$tmp/esp/$path/limine.conf" ]] ||
                 die "на ESP уже есть $path/limine.conf, он помешает загрузке HixOS"
         done
-        umount "$tmp/esp"
+        unmount "$tmp/esp"
         (( free >= min_esp_free )) ||
             die "на ESP мало места: свободно $((free / 1024 ** 2)) МиБ, нужно $((min_esp_free / 1024 ** 2))"
         ;;
@@ -270,7 +278,7 @@ mkfs.fat -F 32 -n HIXBOOT "$boot_dev" >/dev/null
 
 mount "$root_dev" "$target"
 for subvolume in @ @home @log @pkg; do btrfs --quiet subvolume create "$target/$subvolume"; done
-umount "$target"
+unmount "$target"
 options=noatime,compress=zstd:1
 mount -o "$options,subvol=/@" "$root_dev" "$target"
 mount --mkdir -o "$options,subvol=/@home" "$root_dev" "$target/home"
