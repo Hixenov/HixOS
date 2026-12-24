@@ -51,7 +51,16 @@ sudo hixos-secureboot enroll
 
 В конце запусти Windows и выполни `Resume-BitLocker -MountPoint C:`.
 
-## 5. Дополнения
+## 5. ChatGPT и Claude
+
+Уже в меню программ, тоже и в live-системе. В аккаунты входишь сам.
+
+| Ярлык | Что это |
+|---|---|
+| ChatGPT, Claude | сайты chatgpt.com и claude.ai в отдельном окне Chromium. Обычные ссылки открывает Firefox |
+| Claude Code, команда `claude` | при первом запуске ставится официальным установщиком в домашнюю папку, дальше обновляется сам. Нужен интернет |
+
+## 6. Дополнения
 
 Ярлык «Дополнения HixOS» или команда `hixos-extras`. Она спрашивает перед каждой программой:
 
@@ -59,7 +68,6 @@ sudo hixos-secureboot enroll
 |---|---|
 | `hixos-extras tradingview` | TradingView. Он закрытый, поэтому скачивается с серверов Snapcraft и собирается на твоём ПК |
 | `hixos-extras protonup` | ProtonUp-Qt с Flathub |
-| `hixos-extras claude` | Claude Code официальным установщиком |
 | `hixos-extras rust` | стабильный Rust через `rustup` |
 
 У TradingView два ярлыка. «TradingView (Claude)» открывает порт 9222 для MCP-сервера, только на этом ПК.

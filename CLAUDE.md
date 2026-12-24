@@ -121,6 +121,7 @@ gh api repos/Hixenov/HixOS/actions/runs/<id>/jobs
 - NVIDIA: только open kernel modules (для RTX 50 обязательны). Актуальные пакеты и параметры — по ArchWiki.
 - Игры: Steam (multilib), gamemode, MangoHud, gamescope, ProtonUp-Qt. CS2 запускается нативно, не через Proton.
 - Разработка: base-devel, rustup, git, github-cli, Docker, Node.js, Claude Code (официальный установщик).
+- Помощники (`repo/hixos-ai`): ChatGPT и Claude в окнах Chromium, `claude` ставит Claude Code при первом запуске. Браузер по умолчанию Firefox.
 - Приложения: Telegram, Spotify, TradingView (из AUR через свой репозиторий), Flatpak + Flathub, PipeWire.
 
 ## TradingView + MCP
