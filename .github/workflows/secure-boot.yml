@@ -53,9 +53,21 @@ jobs:
         run: scripts/test-secure-boot.sh logs
       # A full artifact storage quota must not turn passed checks red
       - uses: actions/upload-artifact@v7
+        id: upload
         if: always()
         continue-on-error: true
         with:
           name: secure-boot-logs
           path: logs
           retention-days: 14
+      # Without artifacts the log is the only way out. To get a picture back:
+      # take the lines between the marks, then base64 --decode
+      - name: Print the pictures of the chooser
+        if: always() && steps.upload.outcome == 'failure'
+        run: |
+          for file in logs/chooser-*.png; do
+            [[ -e "$file" ]] || continue
+            echo "BEGIN ${file##*/}"
+            base64 --wrap=1000 "$file"
+            echo "END ${file##*/}"
+          done
