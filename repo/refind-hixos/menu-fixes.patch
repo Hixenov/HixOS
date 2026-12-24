@@ -1,0 +1,33 @@
+--- a/refind/config.c
++++ b/refind/config.c
+@@ -667,7 +667,8 @@
+             HandleStrings(TokenList, TokenCount, &(GlobalConfig.DriverDirs));
+ 
+         } else if (MyStriCmp(TokenList[0], L"showtools")) {
+-            SetMem(GlobalConfig.ShowTools, NUM_TOOLS * sizeof(UINTN), 0);
++            // HixOS: SetMem() of gnu-efi has another calling convention and did nothing
++            ZeroMem(GlobalConfig.ShowTools, NUM_TOOLS * sizeof(UINTN));
+             GlobalConfig.HiddenTags = FALSE;
+             for (i = 1; (i < TokenCount) && (i < NUM_TOOLS); i++) {
+                 FlagName = TokenList[i];
+@@ -1028,7 +1029,8 @@
+             Entry->LoaderPath = NULL;
+             MyFreePool(Entry->me.Title);
+             Entry->me.Title = StrDuplicate(Title);
+-            Entry->me.BadgeImage = BuiltinIcon(BUILTIN_ICON_VOL_EFI);
++            if (!(GlobalConfig.HideUIFlags & HIDEUI_FLAG_BADGES))
++                Entry->me.BadgeImage = BuiltinIcon(BUILTIN_ICON_VOL_EFI);
+             Entry->me.Tag = TAG_FIRMWARE_LOADER;
+ 
+         } else if (MyStriCmp(TokenList[0], L"submenuentry") && (TokenCount > 1)) {
+--- a/refind/lib.c
++++ b/refind/lib.c
+@@ -651,7 +651,7 @@
+ 
+     LOG(2, LOG_LINE_NORMAL, L"Identifying filesystem types....");
+     if ((Buffer != NULL) && (Volume != NULL)) {
+-        SetMem(&(Volume->VolUuid), sizeof(EFI_GUID), 0);
++        ZeroMem(&(Volume->VolUuid), sizeof(EFI_GUID));
+         Volume->FSType = FS_TYPE_UNKNOWN;
+ 
+         if (BufferSize >= (1024 + 100)) {

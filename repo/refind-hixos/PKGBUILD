@@ -4,7 +4,7 @@
 
 pkgname='refind-hixos'
 pkgver='0.14.2'
-pkgrel='1'
+pkgrel='2'
 pkgdesc='rEFInd boot manager with a selection picture per menu entry'
 url='https://www.rodsbooks.com/refind/'
 arch=('x86_64')
@@ -12,16 +12,18 @@ license=('GPL-3.0-or-later' 'BSD-2-Clause' 'LGPL-2.1-or-later')
 makedepends=('gnu-efi')
 options=('!strip' '!debug')
 source=("https://sourceforge.net/projects/refind/files/${pkgver}/refind-src-${pkgver}.tar.gz"
-	'gnu-efi-4-compat.patch' 'fix-target-option.patch' 'entry-selection.patch')
+	'gnu-efi-4-compat.patch' 'fix-target-option.patch' 'entry-selection.patch'
+	'menu-fixes.patch')
 sha256sums=('f7d93ce80da76b86c567281ea225b6a87907ce86ff77233c9357a522c115c8f0'
 	'758afc442898d3b660d5c68b9ad32049186bf07420871a77cee6ea7a762b31a6'
 	'd393493ad2f947dace2c73f9412a1e2b2779fb93c5f43356f53746485dced803'
-	'34d997168200d357656baea41d93a24316e5891af5d448ff95c9f96f4207468d')
+	'34d997168200d357656baea41d93a24316e5891af5d448ff95c9f96f4207468d'
+	'd9c3f1c7c30ef80611f8ad6efe52baa00e7fab98ae1341bde7ac8bd709c2d996')
 
 prepare() {
 	cd "refind-${pkgver}"
 	local file
-	for file in gnu-efi-4-compat fix-target-option entry-selection; do
+	for file in gnu-efi-4-compat fix-target-option entry-selection menu-fixes; do
 		patch -Np1 -i "../${file}.patch"
 	done
 	# shim refuses a loader without this section, so say who built it
