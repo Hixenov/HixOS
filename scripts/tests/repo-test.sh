@@ -108,9 +108,11 @@ expect 'removed package' 'hixos-new-1.0.0-1 hixos-one-1.0.0-1' "$(names third)"
 package built hixos-new 1.0.0-0 old
 rm built/hixos-new-1.0.0-1-*
 expect_fail 'hixos-new 1.0.0-0 is older' "$here/prepare-repo.sh" built third fourth
-package built hixos-new 1.0.0-2 second
-expect_fail 'is there twice' "$here/prepare-repo.sh" built third fourth
 rm built/hixos-new-1.0.0-0-*
+package built hixos-new 1.0.0-2 second
+package built hixos-new 1.0.0-3 third
+expect_fail 'is there twice' "$here/prepare-repo.sh" built third fourth
+rm built/hixos-new-1.0.0-3-*
 # gpgv says why, too
 expect_fail 'would not trust the signature' env SIGN_KEY="$stranger" "$here/prepare-repo.sh" built third fourth
 echo "repo-test: ok"
