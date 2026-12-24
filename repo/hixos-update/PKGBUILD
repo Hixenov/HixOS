@@ -2,12 +2,13 @@
 
 pkgname='hixos-update'
 pkgver='1.0.0'
-pkgrel='1'
+pkgrel='2'
 pkgdesc='HixOS updates: a reminder on the desktop and one command for everything'
 url='https://github.com/Hixenov/HixOS'
 arch=('any')
 license=('GPL-2.0-or-later')
-depends=('arch-audit' 'bash' 'konsole' 'libnotify' 'pacman-contrib' 'sudo')
+# checkupdates of pacman-contrib needs fakeroot
+depends=('arch-audit' 'bash' 'fakeroot' 'konsole' 'libnotify' 'pacman-contrib' 'sudo')
 source=('hixos-update' 'hixos-update-check' 'hixos-update.desktop'
 	'hixos-update-check.service' 'hixos-update-check.timer')
 sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
