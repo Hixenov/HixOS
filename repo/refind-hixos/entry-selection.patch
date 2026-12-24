@@ -1,0 +1,48 @@
+--- a/refind/menu.c
++++ b/refind/menu.c
+@@ -1074,16 +1074,43 @@
+ // graphical main menu style
+ //
+ 
++// HixOS: an entry can have its own selection image, icons/selection_{name}.png,
++// where {name} is the name of its "menuentry". Returns NULL if there is none.
++static EG_IMAGE * LoadEntrySelection(REFIT_MENU_ENTRY *Entry)
++{
++    EG_IMAGE *Image, *Scaled = NULL;
++    CHAR16   *FileName, *Title;
++
++    if ((Entry->Row != 0) || ((Entry->Tag != TAG_LOADER) && (Entry->Tag != TAG_FIRMWARE_LOADER)))
++        return NULL;
++    Title = ((LOADER_ENTRY *) Entry)->Title;
++    if (Title == NULL)
++        return NULL;
++    FileName = PoolPrint(L"icons\\selection_%s.png", Title);
++    if (FileName == NULL)
++        return NULL;
++    Image = egLoadImage(SelfDir, FileName, TRUE);
++    MyFreePool(FileName);
++    if (Image != NULL) {
++        Scaled = egScaleImage(Image, TileSizes[0], TileSizes[0]);
++        egFreeImage(Image);
++    }
++    return Scaled;
++} // static EG_IMAGE * LoadEntrySelection()
++
+ static VOID DrawMainMenuEntry(REFIT_MENU_ENTRY *Entry, BOOLEAN selected, UINTN XPos, UINTN YPos)
+ {
+-    EG_IMAGE *Background;
++    EG_IMAGE *Background, *Selection;
+ 
+     // if using pointer, don't draw selection image when not hovering
+     if (selected && DrawSelection) {
+         Background = egCropImage(GlobalConfig.ScreenBackground, XPos, YPos,
+                                  SelectionImages[Entry->Row]->Width, SelectionImages[Entry->Row]->Height);
+         if (Background) {
+-            egComposeImage(Background, SelectionImages[Entry->Row], 0, 0);
++            Selection = LoadEntrySelection(Entry);
++            egComposeImage(Background, (Selection != NULL) ? Selection : SelectionImages[Entry->Row], 0, 0);
++            if (Selection != NULL)
++                egFreeImage(Selection);
+             BltImageCompositeBadge(Background, Entry->Image, Entry->BadgeImage, XPos, YPos);
+             egFreeImage(Background);
+         } // if

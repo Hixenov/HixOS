@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build the ISO. Needs Arch Linux, root and: archiso base-devel git gradle librsvg
+# Build the ISO. Needs Arch Linux, root and: archiso base-devel git gnu-efi gradle librsvg
 # PKG_CACHE: optional folder that keeps built AUR packages between runs.
 set -euo pipefail
 

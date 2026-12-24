@@ -75,7 +75,7 @@ jobs:
           docker run --rm --privileged \
             -v "$GITHUB_WORKSPACE:/repo" -v "$RUNNER_TEMP/work:/work" \
             -e WORK_DIR=/work/build -e PKG_CACHE=/repo/pkg-cache archlinux:latest \
-            bash -c 'pacman -Syu --noconfirm --needed archiso base-devel git gradle librsvg && /repo/scripts/build.sh'
+            bash -c 'pacman -Syu --noconfirm --needed archiso base-devel git gnu-efi gradle librsvg && /repo/scripts/build.sh'
           df -h /
       # Also after a failed build, so the long packages are not built twice
       - uses: actions/cache/save@v6
