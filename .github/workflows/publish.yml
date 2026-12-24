@@ -1,0 +1,129 @@
+name: publish
+
+# Started by hand only. Signs the packages of a finished build and puts them into
+# the release "repo", where pacman of installed systems takes them from.
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Successful run of the build workflow on main
+        required: true
+
+permissions:
+  actions: read
+  contents: read
+
+# Two of them at once would lose packages of one from the database
+concurrency:
+  group: publish
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+  RUN_ID: ${{ inputs.run_id }}
+
+jobs:
+  # Without the key: shows what would change, to look at before the approval
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    container: archlinux:latest
+    outputs:
+      commit: ${{ steps.run.outputs.commit }}
+      changed: ${{ steps.list.outputs.changed }}
+    steps:
+      - name: Install tools
+        run: pacman -Syu --noconfirm --needed git github-cli
+      - name: Only packages that passed all tests on main
+        id: run
+        run: |
+          [[ "$RUN_ID" =~ ^[0-9]+$ ]]
+          run=$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID" \
+            --jq '[.path, .head_branch, .conclusion, .head_repository.full_name, .event, .head_sha] | join(" ")')
+          echo "$run"
+          read -r path branch conclusion from event commit <<<"$run"
+          [[ "$path $branch $conclusion $from" == ".github/workflows/build.yml main success $GH_REPO" ]]
+          [[ "$event" == push || "$event" == workflow_dispatch ]]
+          echo "commit=$commit" >>"$GITHUB_OUTPUT"
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ steps.run.outputs.commit }}
+      - &packages
+        name: Take the packages of this build
+        uses: actions/cache/restore@v6
+        with:
+          path: out
+          key: iso-${{ inputs.run_id }}-1
+          restore-keys: iso-${{ inputs.run_id }}-
+          fail-on-cache-miss: true
+      - &published
+        name: Take the published database
+        run: |
+          mkdir published
+          assets=$(gh api "repos/$GH_REPO/releases" --paginate --jq '.[] | select(.tag_name == "repo") | .assets[].name')
+          if grep -qx 'hixos.db.tar.gz' <<<"$assets"; then
+            gh release download repo --dir published --pattern 'hixos.*.tar.gz'
+          elif [[ -n "$assets" ]]; then
+            echo "The release has files, but no database. A new one would replace published packages." >&2
+            exit 1
+          fi
+      - name: List the changes
+        id: list
+        run: |
+          scripts/prepare-repo.sh out/repo published upload | tee changes.txt
+          { echo '```'; cat changes.txt; echo '```'; } >>"$GITHUB_STEP_SUMMARY"
+          if ! grep -q 'nothing to publish' changes.txt; then echo "changed=yes" >>"$GITHUB_OUTPUT"; fi
+
+  # The environment holds the key and waits for an approval, see docs/updates.md
+  publish:
+    needs: changes
+    if: needs.changes.outputs.changed == 'yes'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: packages
+    permissions:
+      actions: read
+      contents: write
+    container: archlinux:latest
+    steps:
+      - name: Install tools
+        run: pacman -Syu --noconfirm --needed git github-cli
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.changes.outputs.commit }}
+          persist-credentials: false
+      - *packages
+      - *published
+      - name: Sign
+        env:
+          SIGNING_KEY: ${{ secrets.PACKAGES_SIGNING_KEY }}
+        run: |
+          [[ -n "$SIGNING_KEY" ]] || { echo "No secret PACKAGES_SIGNING_KEY" >&2; exit 1; }
+          export GNUPGHOME=$RUNNER_TEMP/gnupg
+          mkdir -m 700 "$GNUPGHOME"
+          gpg --batch --quiet --import <<<"$SIGNING_KEY"
+          SIGN_KEY=$(cut -d : -f 1 repo/hixos-keyring/hixos-trusted | head -n 1)
+          export SIGN_KEY KEYRING=repo/hixos-keyring/hixos.gpg
+          scripts/prepare-repo.sh out/repo published upload
+          gpgconf --kill all
+          rm -rf "$GNUPGHOME"
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          scripts/package-sources.sh >upload/sources.txt
+      # Packages first: until the database names them, nobody sees them. The spare
+      # copy of the database goes up before the one that pacman reads.
+      - name: Upload
+        run: |
+          cd upload
+          gh release view repo >/dev/null 2>&1 ||
+            gh release create repo --latest=false --title 'Package repository' \
+              --notes 'Files for pacman, signed. Not for downloading by hand, see docs/updates.md'
+          if compgen -G '*.pkg.tar.zst' >/dev/null; then
+            gh release upload repo --clobber ./*.pkg.tar.zst ./*.pkg.tar.zst.sig
+          fi
+          for file in sources.txt hixos.files.tar.gz hixos.files hixos.db.tar.gz hixos.db; do
+            gh release upload repo --clobber "$file"
+          done

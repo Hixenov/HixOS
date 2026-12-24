@@ -23,6 +23,8 @@ branding/             логотип, обои, тема загрузчика, o
 scripts/make-dot-logo.py   логотип и обои из точек по branding/logo-dots*.txt
 scripts/make-boot-menu-art.py   ладони для меню выбора системы (нужен numpy)
 scripts/build.sh      сборка ISO → out/
+scripts/package-sources.sh, check-versions.sh   у изменённого пакета должен быть новый номер
+scripts/prepare-repo.sh    подпись и база для открытого репозитория пакетов
 scripts/build-packages.sh  сборка пакетов из repo/ в локальный репозиторий
 scripts/guest-report.sh    проверки внутри live-системы в VM
 scripts/installed-report.sh  проверки внутри установленной системы в VM
@@ -32,6 +34,7 @@ scripts/vm-lib.sh     общий код тестов в VM
 scripts/test-vm.sh    запуск ISO в QEMU (UEFI, OVMF)
 scripts/test-install.sh    установка, дуалбут и откат в QEMU на файлах-образах
 docs/install.md       установка рядом с Windows и откат
+docs/updates.md       обновление системы, выпуск пакетов, утечка ключа
 docs/decisions.md     журнал решений: что выбрали и почему
 docs/superpowers/plans/     общий план и задачи по фазам
 docs/hardware-checklist.md  проверки на реальном ПК с live-USB
@@ -44,6 +47,7 @@ docs/hardware-checklist.md  проверки на реальном ПК с live-
 - Тест в VM на игровом ПК: `./scripts/test-vm.sh out/<iso>` — QEMU + OVMF; с `--smoke <dir>` без окна, сохраняет скриншоты и лог
 - Проверка shim → Limine с Secure Boot: workflow `secure-boot`, скрипт `./scripts/test-secure-boot.sh <папка логов>` (только Arch, файлы-образы)
 - Проверка установки: задание `install`, скрипт `./scripts/test-install.sh dualboot|second-disk <папка логов> <iso>` (только Arch, файлы-образы). Логи и снимки: `gh run download <id> -p 'install-*'`
+- Выпуск пакетов: `gh workflow run publish.yml -f run_id=<зелёный прогон build>`, только после «ок», см. `docs/updates.md`
 - Проверка прав, симлинков и CRLF: `./scripts/check-modes.sh`. Симлинк с ноутбука: `./scripts/git-symlink.sh <путь> <цель>`
 - Проверка пакетов: `pacman -Si` для всего списка выполняет задание `lint`
 
