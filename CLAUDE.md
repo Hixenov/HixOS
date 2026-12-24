@@ -21,10 +21,13 @@ installer/            hixos-install, post-install, конфиг archinstall
 repo/                 PKGBUILD-ы AUR-пакетов → собственный pacman-репозиторий
 branding/             логотип, обои, тема загрузчика, os-release
 scripts/make-dot-logo.py   логотип и обои из точек по branding/logo-dots*.txt
+scripts/make-boot-menu-art.py   ладони для меню выбора системы (нужен numpy)
 scripts/build.sh      сборка ISO → out/
 scripts/build-packages.sh  сборка пакетов из repo/ в локальный репозиторий
 scripts/guest-report.sh    проверки внутри live-системы в VM
 scripts/installed-report.sh  проверки внутри установленной системы в VM
+scripts/programs-report.sh   проверка TradingView и рабочего стола в VM
+scripts/tests/        быстрые тесты без VM (права файлов, выбор драйвера)
 scripts/vm-lib.sh     общий код тестов в VM
 scripts/test-vm.sh    запуск ISO в QEMU (UEFI, OVMF)
 scripts/test-install.sh    установка, дуалбут и откат в QEMU на файлах-образах
@@ -114,7 +117,7 @@ gh api repos/Hixenov/HixOS/actions/runs/<id>/jobs
 - База: Arch Linux + archiso. В os-release: `ID=hixos`, `ID_LIKE=arch`.
 - Рабочий стол: KDE Plasma 6 на Wayland, плюс KDE Connect (телефон Samsung Galaxy).
 - ФС и откат: Btrfs + snapper + snap-pac, загрузка в снапшоты из меню. Запасное ядро — linux-lts.
-- Загрузчик: Limine через shim + MOK, ключи прошивки не меняем. Файлы в `EFI/hixos/` на ESP Windows, ядра и `limine.conf` на FAT32 4 ГиБ. Запасной вариант `sbctl` только после отдельного «ок». Подробности в плане и `docs/decisions.md`.
+- Загрузчик: Limine через shim + MOK, ключи прошивки не меняем. Файлы в `EFI/hixos/` на ESP Windows, ядра и `limine.conf` на FAT32 4 ГиБ. Рядом с Windows перед ним графическое меню rEFInd (`repo/refind-hixos`), отдельной записью в прошивке. Запасной вариант `sbctl` только после отдельного «ок». Подробности в плане и `docs/decisions.md`.
 - NVIDIA: только open kernel modules (для RTX 50 обязательны). Актуальные пакеты и параметры — по ArchWiki.
 - Игры: Steam (multilib), gamemode, MangoHud, gamescope, ProtonUp-Qt. CS2 запускается нативно, не через Proton.
 - Разработка: base-devel, rustup, git, github-cli, Docker, Node.js, Claude Code (официальный установщик).
