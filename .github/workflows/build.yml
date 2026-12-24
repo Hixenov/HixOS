@@ -27,7 +27,7 @@ jobs:
     steps:
       - name: Install tools
         run: pacman -Syu --noconfirm --needed git jq shellcheck actionlint fish
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Trust the checkout
         run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - name: Check shell scripts
@@ -44,7 +44,9 @@ jobs:
           mapfile -t files < <(git ls-files '*.fish')
           for file in "${files[@]}"; do fish --no-execute "$file"; done
       - name: Check workflows
-        run: actionlint
+        run: |
+          actionlint
+          scripts/check-actions.sh
       - name: Check file modes, symlinks and line endings
         run: |
           scripts/tests/check-modes-test.sh
@@ -81,13 +83,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Free disk space
         run: |
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc
           df -h /
       # limine-* need GraalVM and several minutes each, so keep the results
-      - uses: actions/cache/restore@v6
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         id: pkg-cache
         with:
           path: pkg-cache
@@ -102,19 +104,19 @@ jobs:
             bash -c 'pacman -Syu --noconfirm --needed archiso base-devel git gnu-efi gradle librsvg && /repo/scripts/build.sh'
           df -h /
       # Also after a failed build, so the long packages are not built twice
-      - uses: actions/cache/save@v6
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         if: always() && steps.pkg-cache.outputs.cache-hit != 'true' && hashFiles('pkg-cache/**') != ''
         with:
           path: pkg-cache
           key: ${{ steps.pkg-cache.outputs.cache-primary-key }}
       # Later jobs take the ISO from the cache: it has its own 10 GB limit,
       # while a full artifact storage quota would stop every test
-      - uses: actions/cache/save@v6
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: out
           key: iso-${{ github.run_id }}-${{ github.run_attempt }}
       # Only for downloading by hand
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         continue-on-error: true
         with:
           name: iso
@@ -135,8 +137,8 @@ jobs:
     steps:
       - name: Install QEMU
         run: pacman -Syu --noconfirm --needed qemu-base edk2-ovmf socat jq
-      - uses: actions/checkout@v7
-      - uses: actions/cache/restore@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: out
           key: iso-${{ github.run_id }}-${{ github.run_attempt }}
@@ -172,12 +174,12 @@ jobs:
             echo "smoke: ${{ job.status }}"
           } >smoke/RUN.txt
           cat smoke/RUN.txt
-      - uses: actions/cache/save@v6
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         if: always()
         with:
           path: smoke
           key: shots-smoke-${{ github.run_id }}-${{ github.run_attempt }}
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         continue-on-error: true
         with:
@@ -212,8 +214,8 @@ jobs:
         run: |
           pacman -Syu --noconfirm --needed qemu-base edk2-ovmf edk2-shell socat jq \
             mtools dosfstools ntfsprogs gptfdisk virt-firmware
-      - uses: actions/checkout@v7
-      - uses: actions/cache/restore@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: out
           key: iso-${{ github.run_id }}-${{ github.run_attempt }}
@@ -223,18 +225,44 @@ jobs:
         env:
           SCENARIO: ${{ matrix.scenario }}
         run: scripts/test-install.sh "$SCENARIO" "install/$SCENARIO" out/*.iso
-      - uses: actions/cache/save@v6
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         if: always() && hashFiles('install/**') != ''
         with:
           path: install
           key: shots-install-${{ matrix.scenario }}-${{ github.run_id }}-${{ github.run_attempt }}
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         continue-on-error: true
         with:
           name: install-${{ matrix.scenario }}
           path: install
           retention-days: 14
+
+  # Says who built these files: this workflow, from this commit. Check a file with
+  # gh attestation verify <file> --repo Hixenov/HixOS. Only for public repositories.
+  attest:
+    needs: [smoke, install]
+    if: >-
+      github.event_name != 'pull_request' && github.ref == 'refs/heads/main' &&
+      !github.event.repository.private
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: out
+          key: iso-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: iso-${{ github.run_id }}-
+          fail-on-cache-miss: true
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: |
+            out/*.iso
+            out/repo/*.pkg.tar.zst
+          create-storage-record: false
 
   publish-screenshots:
     needs: [smoke, install]
@@ -247,18 +275,18 @@ jobs:
       contents: write
     steps:
       # From the cache, not artifacts, see the build job
-      - uses: actions/cache/restore@v6
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: smoke
           key: shots-smoke-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: shots-smoke-${{ github.run_id }}-
           fail-on-cache-miss: true
-      - uses: actions/cache/restore@v6
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: install
           key: shots-install-dualboot-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: shots-install-dualboot-${{ github.run_id }}-
-      - uses: actions/cache/restore@v6
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: install
           key: shots-install-second-disk-${{ github.run_id }}-${{ github.run_attempt }}

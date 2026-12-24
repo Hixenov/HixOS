@@ -25,6 +25,8 @@ scripts/make-boot-menu-art.py   ладони для меню выбора сис
 scripts/build.sh      сборка ISO → out/
 scripts/package-sources.sh, check-versions.sh   у изменённого пакета должен быть новый номер
 scripts/prepare-repo.sh    подпись и база для открытого репозитория пакетов
+scripts/check-actions.sh   действия GitHub только по хешу коммита
+scripts/github-settings.sh настройки безопасности GitHub, --apply после открытия репозитория
 scripts/build-packages.sh  сборка пакетов из repo/ в локальный репозиторий
 scripts/guest-report.sh    проверки внутри live-системы в VM
 scripts/installed-report.sh  проверки внутри установленной системы в VM
@@ -122,6 +124,7 @@ gh api repos/Hixenov/HixOS/actions/runs/<id>/jobs
 - Рабочий стол: KDE Plasma 6 на Wayland, плюс KDE Connect (телефон Samsung Galaxy).
 - ФС и откат: Btrfs + snapper + snap-pac, загрузка в снапшоты из меню. Запасное ядро — linux-lts.
 - Загрузчик: Limine через shim + MOK, ключи прошивки не меняем. Файлы в `EFI/hixos/` на ESP Windows, ядра и `limine.conf` на FAT32 4 ГиБ. Рядом с Windows перед ним графическое меню rEFInd (`repo/refind-hixos`), отдельной записью в прошивке. Запасной вариант `sbctl` только после отдельного «ок». Подробности в плане и `docs/decisions.md`.
+- Шифрование: раздел системы в LUKS2, по умолчанию включено. Пароль диска и ключ восстановления, без TPM.
 - NVIDIA: только open kernel modules (для RTX 50 обязательны). Актуальные пакеты и параметры — по ArchWiki.
 - Игры: Steam (multilib), gamemode, MangoHud, gamescope, ProtonUp-Qt. CS2 запускается нативно, не через Proton.
 - Разработка: base-devel, rustup, git, github-cli, Docker, Node.js, Claude Code (официальный установщик).
