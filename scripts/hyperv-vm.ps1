@@ -108,6 +108,13 @@ if ($Eject) {
 
 if ($SwapIso) {
     $vm = Get-VM -Name $name
+    if ($vm.State -eq 'Saved') {
+        # The ISO cannot change under a frozen system
+        Write-Host "VM $name сохранена. Всё, что было в ней открыто, пропадёт, её диск останется."
+        if ((Read-Host 'Сбросить сохранённое состояние? Напиши «да»') -ne 'да') { return }
+        Remove-VMSavedState -VMName $name
+        $vm = Get-VM -Name $name
+    }
     if ($vm.State -ne 'Off') { throw "Сначала выключи VM $name, потом запусти ещё раз" }
     $dvd = Get-VMDvdDrive -VM $vm | Select-Object -First 1
     if ($dvd) { $dvd | Set-VMDvdDrive -Path $iso } else { Add-VMDvdDrive -VM $vm -Path $iso }
