@@ -32,3 +32,7 @@ Workflow `secure-boot` загружает в QEMU цепочку shim → Limine
 ## Скриншоты последней загрузки
 
 Ветка [ci-screenshots](https://github.com/Hixenov/HixOS/tree/ci-screenshots). Коммит, к которому они относятся, записан в `RUN.txt`.
+
+## Чужие программы в образе
+
+- [Cybercenter](https://github.com/masterhej/cybercenter) 1.10.0, © 2026 Aleksandr Oreskin и CYBERFRACTURE.COM, лицензия AGPL-3.0-or-later. Пакет автора без изменений, исходники этой версии: [тег v1.10.0](https://github.com/masterhej/cybercenter/tree/v1.10.0). Тексты лицензии и NOTICE лежат в системе в `/usr/share/licenses/cybercenter` и `/usr/share/doc/cybercenter`.
