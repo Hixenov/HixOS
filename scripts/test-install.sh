@@ -261,6 +261,15 @@ if [[ "$scenario" == dualboot ]]; then
     log "programs in the desktop of the new user"
     guest "$(<"$here/programs-report.sh")" 2>"$smoke_dir/programs.log" | tee -a "$report"
     screenshot 22-tradingview-claude
+    log "update reminder"
+    # Whether Arch has updates right now is a matter of luck, so make some up
+    guest "mkdir -p /tmp/updates; cd /tmp/updates
+        printf '#!/bin/sh\necho \"linux 1-1 -> 2-1\"\n' >checkupdates; printf '#!/bin/sh\necho linux\n' >arch-audit; chmod 755 . *
+        ${user_prefix/hixos/tester} systemd-run --user --quiet --unit=test-update --setenv=PATH=/tmp/updates:/usr/bin hixos-update-check"
+    sleep 6
+    screenshot 25-update-reminder
+    verify 'the reminder waits for an answer' active "$(guest "${user_prefix/hixos/tester} systemctl --user is-active test-update")"
+    guest "${user_prefix/hixos/tester} systemctl --user stop test-update"
     guest "pkill -x tradingview; ${user_prefix/hixos/tester} systemd-run --user --quiet --unit=test-steam steam"
     # KWin lists the open windows to KRunner. A running process proves nothing:
     # Steam works for a while before it shows anything.
@@ -383,6 +392,9 @@ verify 'failed updates make no snapshots' "$snapshots_before" "$(guest "$snapsho
 
 log "update of everything with a new kernel image and Limine, then a removed package"
 use_repo 18080/good
+guest 'runuser -u tester -- hixos-update-check --print' >"$smoke_dir/update-check.log" 2>&1 || echo "FAIL: hixos-update-check" | tee -a "$report"
+verify 'the check sees our packages too' 'hixos-boot shim-signed-bin' \
+    "$(grep -oE '^(hixos-boot|shim-signed-bin) ' "$smoke_dir/update-check.log" | xargs)"
 guest 'pacman -Syu --noconfirm linux limine' >"$smoke_dir/update.log" 2>&1 || echo "FAIL: pacman update" | tee -a "$report"
 kill "$server_pid" 2>/dev/null || true
 verify 'updated packages' "$new_boot $new_shim" "$(guest "$installed")"
@@ -426,6 +438,9 @@ guest 'systemd-run --quiet --on-active=1 systemctl reboot'
 wait_chooser "$offset"
 keys ret
 sleep 4
+# Nothing may happen. An open editor would swallow the keys below.
+keys e
+sleep 1
 # linux → linux-lts → Snapshots, open it. The newest two belong to the removal,
 # the third is after the update and the fourth before it.
 keys down down ret

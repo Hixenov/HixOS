@@ -55,6 +55,10 @@ check 'terminal settings for the user' yes "$(yes_if test -s /home/tester/.confi
 check 'nothing unsigned on /boot' '' "$(find /boot -iname '*.efi' -printf '%p ')"
 check 'firewall' 'active hixos' "$(systemctl is-active firewalld) $(firewall-cmd --get-default-zone)"
 check 'open services' 'dhcpv6-client kdeconnect' "$(firewall-cmd --list-services | tr ' ' '\n' | sort | xargs)"
+check 'kernel settings' '1 1 1' "$(sysctl -n kernel.kptr_restrict kernel.kexec_load_disabled kernel.unprivileged_bpf_disabled | xargs)"
+check 'LLMNR' no "$(resolvectl llmnr | sed -n 's/^Global: //p')"
+check 'editor of the boot menu' 'editor_enabled: no' "$(grep '^editor_enabled' /boot/limine.conf)"
+check 'update reminder' enabled "$(yes_if test -L /usr/lib/systemd/user/timers.target.wants/hixos-update-check.timer | sed 's/yes/enabled/')"
 check 'open ports' '' "$(firewall-cmd --list-ports)"
 initramfs=$(find /boot -name '*initramfs*' -size +1M | sort | head -n 1)
 if [[ "$scenario" == dualboot ]]; then

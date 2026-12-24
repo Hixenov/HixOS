@@ -44,7 +44,8 @@ cp -- "$target/usr/share/hixos/limine/hixos-wallpaper.png" "$target/boot/"
 {
     cat -- "$target/usr/share/hixos/limine/theme.conf"
     # After the system chooser this menu is only for snapshots and linux-lts
-    printf 'timeout: %s\ndefault_entry: HixOS/linux\n' "$([[ "$windows" == yes ]] && echo 3 || echo 5)"
+    # The editor would give root to anyone at the keyboard, through init=/bin/bash
+    printf 'editor_enabled: no\ntimeout: %s\ndefault_entry: HixOS/linux\n' "$([[ "$windows" == yes ]] && echo 3 || echo 5)"
     if [[ "$windows" == yes ]]; then
         # Restart through the firmware, so nothing of ours runs before Windows
         printf '\n/Windows\n    protocol: efi_boot_entry\n    entry: Windows Boot Manager\n'
