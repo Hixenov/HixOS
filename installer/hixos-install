@@ -8,8 +8,8 @@ target=/mnt
 guid_esp=c12a7328-f81f-11d2-ba4b-00a0c93ec93b
 guid_msr=e3c9e316-0b5c-4db8-817d-f92df00215ae
 guid_winre=de94bba4-06d1-4d40-a16a-bfd50179d6ac
-min_root=$((20 * 1024 ** 3))
-min_boot=$((1024 ** 3))
+min_root=$((40 * 1024 ** 3))
+min_boot=$((2 * 1024 ** 3))
 min_esp_free=$((10 * 1024 ** 2))
 
 formatted=no
@@ -115,8 +115,8 @@ cat <<'TEXT'
 Установщик не меняет таблицу разделов. Он форматирует только те разделы,
 имена которых ты наберёшь сам. Разделы создай заранее, например в KDE
 Partition Manager или cfdisk:
-  · система, от 20 ГиБ, лучше от 100
-  · /boot, от 1 ГиБ, лучше 4: здесь лежат ядра и снапшоты
+  · система, от 40 ГиБ, лучше от 100: игры большие
+  · /boot, от 2 ГиБ, лучше 4: здесь лежат ядра и снапшоты
   · ESP уже есть, если на диске стоит Windows. На пустом диске создай
     раздел «EFI System» на 300 МиБ
 /boot и ESP должны быть на одном диске.
@@ -195,6 +195,29 @@ ask 'Имя компьютера [hixos]: '
 host=${answer:-hixos}
 [[ "$host" =~ ^[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?$ ]] || die "такое имя не подойдёт: $host"
 
+title "Программы"
+cat <<'TEXT'
+Игры:        Steam, GameMode, MangoHud, gamescope
+Разработка:  Rust, Docker, Node.js, GitHub CLI, Zed
+Приложения:  Telegram, Spotify, Flatpak
+TEXT
+ask 'Поставить всё это? [да/нет, Enter — да]: '
+case "${answer:-да}" in
+    да) programs=yes ;;
+    нет) programs=no ;;
+    *) die "нужно было набрать «да» или «нет»" ;;
+esac
+packages=()
+if [[ $programs == yes ]]; then
+    packages+=(hixos-gaming hixos-dev hixos-apps)
+    drivers=$(hixos-gpu packages --games)
+else
+    drivers=$(hixos-gpu packages)
+fi
+mapfile -t -O "${#packages[@]}" packages < <(printf '%s' "$drivers")
+only_nvidia=no
+if hixos-gpu only-nvidia; then only_nvidia=yes; fi
+
 windows=no
 entries=$(efibootmgr 2>/dev/null || true)
 if grep -F 'Windows Boot Manager' <<<"$entries" >/dev/null; then windows=yes; fi
@@ -209,7 +232,9 @@ else
     echo "Не форматируется:"
     echo "  ESP:     $(describe "$esp_dev") — добавится папка EFI/hixos, копия ESP сохранится"
 fi
-echo "Windows: $([[ $windows == yes ]] && echo 'найдена, будет пункт в меню' || echo 'не найдена')"
+echo "Windows: $([[ $windows == yes ]] && echo 'найдена, будет меню выбора системы' || echo 'не найдена')"
+echo "Видеокарта: $(hixos-gpu | paste -sd ';' | sed 's/;/; /g')"
+echo "Программы: $([[ $programs == yes ]] && echo 'игры, разработка, приложения' || echo 'только рабочий стол')"
 echo
 confirm "Чтобы стереть раздел системы, набери его имя (${root_dev#/dev/}): " "${root_dev#/dev/}"
 confirm "Чтобы стереть раздел /boot, набери его имя (${boot_dev#/dev/}): " "${boot_dev#/dev/}"
@@ -224,6 +249,9 @@ systemctl start pacman-init.service
 curl -fsS --max-time 20 -o /dev/null https://geo.mirror.pkgbuild.com/lastupdate || die "нет интернета, он нужен для установки"
 grep -q '^\[hixos\]$' /etc/pacman.conf ||
     printf '\n[hixos]\nSigLevel = Optional TrustAll\nServer = file:///opt/hixos-repo\n\n' >>/etc/pacman.conf
+
+# Steam and the 32-bit drivers live there
+[[ $programs == no ]] || sed -i '/^#\[multilib\]$/,/^#Include/ s/^#//' /etc/pacman.conf
 
 title "Форматирование"
 formatted=yes
@@ -265,7 +293,7 @@ password='' answer=''
     umask 077
     read -r -a extra <<<"${HIXOS_EXTRA_PACKAGES:-}"
     jq --arg host "$host" '.hostname = $host | .packages += $ARGS.positional' \
-        "$share/archinstall.json" --args -- "${extra[@]}" >"$tmp/config.json"
+        "$share/archinstall.json" --args -- "${packages[@]}" "${extra[@]}" >"$tmp/config.json"
     jq -n --arg user "$user" --arg hash "$hash" \
         '{users: [{username: $user, enc_password: $hash, sudo: true}]}' >"$tmp/creds.json"
 )
@@ -275,7 +303,7 @@ rm -f -- "$tmp/creds.json"
 [[ -x "$target/usr/bin/plasmalogin" ]] || { echo "archinstall не поставил систему" >&2; exit 1; }
 
 "$share/post-install.sh" "$target" "$(blkid -s UUID -o value "$root_dev")" \
-    "$(blkid -s PARTUUID -o value "$esp_dev")" "$fallback" "$windows" "$user"
+    "$(blkid -s PARTUUID -o value "$esp_dev")" "$fallback" "$windows" "$user" "$only_nvidia"
 
 release_target
 trap cleanup EXIT
@@ -285,4 +313,5 @@ HixOS установлен. Вынь флешку и перезагрузи ПК
 
 Secure Boot: после первого запуска HixOS выполни  sudo hixos-secureboot enroll
 Windows: запусти её один раз и выполни  Resume-BitLocker -MountPoint C:
+TradingView, ProtonUp-Qt, Claude Code, Rust: ярлык «Дополнения HixOS» в меню
 TEXT

@@ -3,7 +3,7 @@
 # system with the new one mounted at $1. Formats nothing.
 set -euo pipefail
 
-target=$1 root_uuid=$2 esp_partuuid=$3 fallback=$4 windows=$5 user=$6
+target=$1 root_uuid=$2 esp_partuuid=$3 fallback=$4 windows=$5 user=$6 only_nvidia=$7
 chroot() { arch-chroot "$target" "$@"; }
 step() { echo "==> $*"; }
 
@@ -16,15 +16,35 @@ step "Настройки пользователя"
 # archinstall creates the user before it installs our packages, so the home
 # folder misses the files that they put into /etc/skel
 chroot runuser -u "$user" -- cp -rT --update=none /etc/skel "/home/$user"
+has() { [[ -e "$target/$1" ]]; }
+# Lets GameMode change the priority of a game
+! has usr/lib/sysusers.d/gamemode.conf || chroot usermod -aG gamemode "$user"
+
+step "Службы и файрвол"
+# Nobody gets into the docker group: it is the same as root without a password
+! has usr/lib/systemd/system/docker.socket || chroot systemctl enable docker.socket
+! has usr/lib/systemd/system/switcheroo-control.service || chroot systemctl enable switcheroo-control.service
+chroot firewall-offline-cmd --set-default-zone=hixos
+chroot systemctl enable firewalld.service
 
 step "Загрузка: shim, Limine, ядра"
 install -d "$target/etc/hixos" "$target/etc/kernel"
-printf 'ESP_PARTUUID=%s\nFALLBACK=%s\n' "$esp_partuuid" "$fallback" >"$target/etc/hixos/boot.conf"
+printf 'ESP_PARTUUID=%s\nFALLBACK=%s\nMENU=%s\n' "$esp_partuuid" "$fallback" "$windows" >"$target/etc/hixos/boot.conf"
 echo "rw root=UUID=$root_uuid rootflags=subvol=/@ quiet" >"$target/etc/kernel/cmdline"
+if [[ "$only_nvidia" == yes ]]; then
+    install -d "$target/etc/mkinitcpio.conf.d"
+    cat >"$target/etc/mkinitcpio.conf.d/zz-nvidia.conf" <<'CONF'
+# Written by hixos-install, read after hixos.conf. The kms hook would only put
+# nouveau and its big firmware into the initramfs, see ArchWiki: NVIDIA. Remove
+# this file after a change to a card of another maker.
+HOOKS=($(printf '%s\n' "${HOOKS[@]}" | grep -vx kms))
+CONF
+fi
 cp -- "$target/usr/share/hixos/limine/hixos-wallpaper.png" "$target/boot/"
 {
     cat -- "$target/usr/share/hixos/limine/theme.conf"
-    printf 'timeout: 5\ndefault_entry: HixOS/linux\n'
+    # After the system chooser this menu is only for snapshots and linux-lts
+    printf 'timeout: %s\ndefault_entry: HixOS/linux\n' "$([[ "$windows" == yes ]] && echo 3 || echo 5)"
     if [[ "$windows" == yes ]]; then
         # Restart through the firmware, so nothing of ours runs before Windows
         printf '\n/Windows\n    protocol: efi_boot_entry\n    entry: Windows Boot Manager\n'

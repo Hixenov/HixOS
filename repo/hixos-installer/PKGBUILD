@@ -3,13 +3,13 @@
 
 pkgname='hixos-installer'
 pkgver='1.0.0'
-pkgrel='1'
+pkgrel='2'
 pkgdesc='HixOS installer, for the live image only'
 url='https://github.com/Hixenov/HixOS'
 arch=('any')
 license=('GPL-2.0-or-later')
 depends=('arch-install-scripts' 'archinstall' 'btrfs-progs' 'dosfstools' 'efibootmgr'
-	'jq' 'konsole' 'openssl' 'util-linux')
+	'hixos-gpu' 'jq' 'konsole' 'openssl' 'util-linux')
 
 package() {
 	local src="${startdir}/../../installer"
