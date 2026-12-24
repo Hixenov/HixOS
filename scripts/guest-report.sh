@@ -54,5 +54,8 @@ check 'terminal font' yes "$([[ -n "$fonts" ]] && echo yes || echo no)"
 account=$(getent passwd hixos)
 check 'login shell is not Fish' yes "$([[ "$account" != */fish ]] && echo yes || echo no)"
 
+# The default of archiso is 256 MiB, too little to try out a program
+check 'more than 1 GiB for new files' yes "$( (( $(df --output=size -B1M /run/archiso/cowspace | tail -n 1) > 1024 )) && echo yes || echo no)"
+
 check 'failed system units' '' "$(systemctl --failed --plain --no-legend | awk '{print $1}' | xargs)"
 check 'failed user units' '' "$(as_user systemctl --user --failed --plain --no-legend | awk '{print $1}' | xargs)"
