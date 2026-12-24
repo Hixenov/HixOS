@@ -124,12 +124,29 @@ for path in EFI/hixos boot/limine boot limine .; do
     [[ ! -e "$esp/$path/limine.conf" ]] || die "remove $path/limine.conf from the ESP first, it hides /boot/limine.conf"
 done
 
+# Snapshots do not cover the ESP, so the loader that started this system stays in
+# EFI/hixos/previous, with a boot entry of its own. After a second update without
+# a restart the files on the ESP are untested, so the first copy stays.
+previous=$esp/EFI/hixos/previous previous_label='HixOS Previous Loader'
+boot_id=$(</proc/sys/kernel/random/boot_id)
+save_previous=no
+if [[ -e "$esp/EFI/hixos/shimx64.efi" && "$(cat -- "$state/previous-boot" 2>/dev/null)" != "$boot_id" ]]; then
+    for name in shimx64.efi mmx64.efi grubx64.efi; do
+        cmp -s -- "$tmp/files/$name" "$esp/EFI/hixos/$name" || save_previous=yes
+    done
+    # Started by the previous loader: the other one may be broken, keep this one
+    current=$(efibootmgr | sed -n 's/^BootCurrent: //p')
+    if [[ -n "$current" ]] && efibootmgr | grep "^Boot$current" | grep -F "$previous_label" >/dev/null; then save_previous=no; fi
+fi
+
 targets=("$esp/EFI/hixos")
 [[ "$FALLBACK" != yes ]] || targets+=("$esp/EFI/BOOT")
 
 # New copies sit next to the old ones for a moment, so count them in full
+copies=${#targets[@]}
+[[ "$save_previous" != yes ]] || copies=$((copies + 1))
 need=$(du -cb -- "$tmp"/files/*.efi | tail -n 1 | cut -f 1)
-need=$((need * ${#targets[@]} + 1048576))
+need=$((need * copies + 1048576))
 [[ "$MENU" != yes ]] || need=$((need + $(du -sb -- "$tmp/files/menu" | cut -f 1)))
 free=$(df --output=avail -B1 "$esp" | tail -n 1)
 (( free > need )) || die "not enough space on the ESP: need $((need / 1024)) KiB, free $((free / 1024)) KiB"
@@ -142,6 +159,13 @@ put() { # file, target: replace only after a complete and verified copy
     mv -f -- "$2.new" "$2"
     echo "hixos-boot-deploy: updated ${2#"$esp"/}"
 }
+if [[ "$save_previous" == yes ]]; then
+    mkdir -p -- "$previous"
+    for name in mmx64.efi grubx64.efi shimx64.efi; do
+        put "$esp/EFI/hixos/$name" "$previous/$name"
+    done
+    echo "$boot_id" >"$state/previous-boot"
+fi
 for target in "${targets[@]}"; do
     mkdir -p -- "$target"
     put "$tmp/files/mmx64.efi" "$target/mmx64.efi"
@@ -159,20 +183,30 @@ if [[ "$MENU" == yes ]]; then
 fi
 sync -f "$esp"
 
-register_entry() { # label, loader. A new entry becomes the first one
-    local disk part
+register_entry() { # label, loader, place. A new entry becomes the first or the last one
+    local disk part order number
     if grep -iF -- "$ESP_PARTUUID" <<<"$(efibootmgr)" | grep -iF -- "$2" >/dev/null; then
         echo "hixos-boot-deploy: the boot entry $1 exists"
         return
     fi
     disk=/dev/$(lsblk -dnro PKNAME "$device")
     part=$(cat "/sys/class/block/${device##*/}/partition")
-    efibootmgr --quiet --create --disk "$disk" --part "$part" --label "$1" --loader "$2" --unicode
+    order=$(efibootmgr | sed -n 's/^BootOrder: //p')
+    efibootmgr --quiet --create --disk "$disk" --part "$part" --label "$1" --loader "$2" --unicode || return
+    if [[ "${3:-first}" == last && -n "$order" ]]; then
+        number=$(efibootmgr | sed -n 's/^BootOrder: \([0-9A-Fa-f]*\).*/\1/p')
+        efibootmgr --quiet --bootorder "$order,$number" || return
+    fi
     echo "hixos-boot-deploy: added the boot entry $1"
 }
 if [[ "$register" == yes ]]; then
     register_entry HixOS '\EFI\hixos\shimx64.efi'
     # A separate entry, so HixOS still starts if the chooser ever fails
     [[ "$MENU" != yes ]] || register_entry 'HixOS Boot Menu' '\EFI\hixos\menu\shimx64.efi'
+fi
+# Never in the way: only for the boot menu of the firmware
+if [[ "$save_previous" == yes ]]; then
+    register_entry "$previous_label" '\EFI\hixos\previous\shimx64.efi' last ||
+        echo "hixos-boot-deploy: cannot add a boot entry for the previous loader" >&2
 fi
 echo "hixos-boot-deploy: done"

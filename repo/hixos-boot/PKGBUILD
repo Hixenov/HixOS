@@ -2,13 +2,13 @@
 
 pkgname='hixos-boot'
 pkgver='1.0.0'
-pkgrel='2'
+pkgrel='3'
 pkgdesc='HixOS boot chain: system chooser, shim, signed Limine, snapshot entries'
 url='https://github.com/Hixenov/HixOS'
 arch=('any')
 license=('GPL-2.0-or-later')
 depends=(
-	'bash' 'binutils' 'btrfs-progs' 'efibootmgr' 'hixos-branding' 'inotify-tools' 'kdialog' 'limine'
+	'bash' 'binutils' 'btrfs-progs' 'efibootmgr' 'hixos-branding' 'hixos-keyring' 'inotify-tools' 'kdialog' 'limine'
 	'limine-mkinitcpio-hook' 'limine-snapper-sync' 'mkinitcpio' 'mokutil' 'openssl'
 	'polkit' 'refind-hixos'
 	'sbsigntools' 'shim-signed-bin' 'snap-pac' 'snapper' 'util-linux'
