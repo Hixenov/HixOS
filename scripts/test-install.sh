@@ -268,6 +268,17 @@ if [[ "$scenario" == dualboot ]]; then
     screenshot 23-steam
     guest "journalctl -b _UID=1000 --no-pager | tail -n 150; $steam_window" >"$smoke_dir/steam.log" 2>&1 || true
     guest 'loginctl terminate-user tester; rm -f /etc/sudoers.d/99-test /etc/plasmalogin.conf.d/99-test.conf; systemctl restart plasmalogin' || true
+else
+    log "login with the password"
+    tester="${user_prefix/hixos/tester} HOME=/home/tester"
+    type_text 'correct horse'
+    keys ret
+    guest "for i in {1..90}; do $tester systemctl --user is-active -q plasma-plasmashell.service 2>/dev/null && exit; sleep 1; done" || true
+    sleep 15
+    # kwallet-pam makes it from the login password, so no program has to ask
+    verify 'wallet of the new user' kdewallet.kwl "$(guest 'cd /home/tester/.local/share/kwalletd && ls *.kwl' 2>/dev/null || true)"
+    check_web_app "$tester" chatgpt.com 24-chatgpt
+    guest 'loginctl terminate-user tester; systemctl restart plasmalogin' || true
 fi
 
 log "Windows gets another number in the firmware"

@@ -150,14 +150,8 @@ if [[ "${SMOKE_TYPING:-0}" == 1 ]]; then
     version=$(guest "$user_prefix HOME=/home/hixos claude --version" 2>"$smoke_dir/claude.log") || true
     echo "$version" >>"$smoke_dir/claude.log"
     verify 'claude installs itself on the first start' yes "$([[ "$version" == *'(Claude Code)' ]] && echo yes || echo no)"
-    # The windows of the web apps, their content needs a look at the pictures
-    for app in chatgpt claude; do
-        guest "$user_prefix HOME=/home/hixos systemd-run --user --quiet --collect --unit=test-$app \$(sed -n 's/^Exec=//p' /usr/share/applications/hixos-$app.desktop)" || true
-        sleep 20
-        screenshot "08-$app"
-        verify "$app stays open" active "$(guest "$user_prefix systemctl --user is-active test-$app" || true)"
-        guest "$user_prefix systemctl --user stop test-$app" || true
-    done
+    check_web_app "$user_prefix HOME=/home/hixos" chatgpt.com 08-chatgpt
+    check_web_app "$user_prefix HOME=/home/hixos" claude.ai 08-claude
     # The search of the menu shows our icons
     keys meta_l
     sleep 3

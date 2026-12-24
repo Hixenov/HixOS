@@ -73,6 +73,24 @@ type_text() { # lower-case Latin letters and spaces
     keys "${names[@]}"
 }
 
+# Open a web app from its menu entry and check what KWin says about its window.
+# $1 runs a command in the session of the user, inside the guest.
+check_web_app() { # prefix, site, screenshot name
+    local unit=test-web-${2%%.*} id info
+    guest "$1 systemd-run --user --quiet --collect --unit=$unit \$(sed -n 's/^Exec=//p' /usr/share/applications/chrome-${2}__-Default.desktop)" || true
+    sleep 25
+    screenshot "$3"
+    id=$(guest "$1 busctl --user --json=short call org.kde.KWin /WindowsRunner org.kde.krunner1 Match s '${2%%.*}'" |
+        jq -r '.data[0][0][0] // empty') || true
+    info=$(guest "$1 busctl --user --json=short call org.kde.KWin /KWin org.kde.KWin getWindowInfo s '${id#*_}'") || true
+    echo "$info" >"$smoke_dir/$3.json"
+    # The icon in the panel follows from this name
+    verify "$2 has a window of its own" "chrome-${2}__-Default" "$(jq -r '.data[0].desktopFile.data' <<<"$info")"
+    # Until the page answers, the title is the address, like chatgpt.com_/
+    verify "$2 shows its page" yes "$(jq -r '.data[0].caption.data | if . == null or endswith("_/") then "no" else "yes" end' <<<"$info")"
+    guest "$1 systemctl --user stop $unit" || true
+}
+
 # --- QEMU guest agent: one JSON object per line over a socket ---
 agent_request() { # json, seconds to wait
     local line
