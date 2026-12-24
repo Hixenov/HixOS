@@ -304,7 +304,9 @@ guest 'pacman -Rdd --noconfirm plasma-login-manager' >"$smoke_dir/break.log" 2>&
 sleep 20
 guest 'snapper --csvout list --columns number,type,description; limine-snapper-list || true' >"$smoke_dir/snapshots.txt" 2>&1 || true
 guest 'cat /boot/limine.conf' >"$smoke_dir/limine-after-update.conf"
-verify 'snapshots in the boot menu' yes "$(grep -q 'snapshot' "$smoke_dir/limine-after-update.conf" && echo yes || echo no)"
+# 1 is from the installer, then a pair for each of the two commands
+verify 'snapshots in the boot menu' '1 2 3 4 5' \
+    "$(grep -oP '/@/\.snapshots/\K[0-9]+(?=/snapshot)' "$smoke_dir/limine-after-update.conf" | sort -nu | xargs)"
 # 3 s are enough for a person, but not for the screenshots below
 guest "sed -i 's/^timeout:.*/timeout: 15/' /boot/limine.conf"
 

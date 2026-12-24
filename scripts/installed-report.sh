@@ -32,6 +32,12 @@ check 'first boot entry' 'HixOS Boot Menu' "$(efibootmgr | awk '/^BootOrder:/ {s
 check 'spare boot entry without the chooser' 1 "$(efibootmgr | grep -cP '^Boot[0-9A-F]{4}\*? HixOS(\t|$)')"
 check 'boot entries of Limine itself' 0 "$(efibootmgr | grep -c 'limine')"
 check 'snapper config' root "$(snapper --csvout list-configs --columns config | tail -n 1)"
+check 'snapshot of the fresh system' '1,single,,fresh install' \
+    "$(snapper --csvout list --columns number,type,cleanup,description | sed -n '/^1,/p')"
+check 'resolv.conf in this snapshot' ../run/systemd/resolve/stub-resolv.conf \
+    "$(readlink /.snapshots/1/snapshot/etc/resolv.conf)"
+check 'this snapshot is in the boot menu' yes \
+    "$(yes_if grep '/@/.snapshots/1/snapshot' /boot/limine.conf)"
 check 'the user is in wheel' yes "$(yes_if sh -c 'id -nG tester | grep -w wheel')"
 check 'no live user' no "$(yes_if id hixos)"
 check 'sudo asks for a password' no "$(yes_if runuser -u tester -- sudo -n true)"

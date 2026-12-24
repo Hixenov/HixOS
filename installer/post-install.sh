@@ -76,5 +76,14 @@ sed -i '/^\[hixos\]$/,/^$/d' "$target/etc/pacman.conf"
 step "Запись загрузчика на ESP"
 chroot hixos-boot-deploy --register
 
-# Last: arch-chroot needs the resolv.conf of the live system until here
+# arch-chroot needs the resolv.conf of the live system until here
 ln -sf ../run/systemd/resolve/stub-resolv.conf "$target/etc/resolv.conf"
+
+step "Снимок чистой системы"
+# Last, so it has everything above. No cleanup algorithm: it is never deleted.
+# limine-snapper-sync.service only sees snapshots made while it runs, so put this
+# one into the menu here. The system is ready by now, a failure must not stop it.
+if ! arch-chroot -r "$target" snapper --no-dbus -c root create --description 'fresh install' ||
+    ! arch-chroot -r "$target" limine-snapper-sync; then
+    echo "Снимок не получился, сделай его после первого запуска: sudo snapper create --description 'fresh install'"
+fi
