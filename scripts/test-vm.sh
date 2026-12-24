@@ -148,7 +148,7 @@ if [[ "${SMOKE_TYPING:-0}" == 1 ]]; then
     # The real Claude Code: the first start installs it, no account needed
     guest 'pkill -x ghostty; rm /home/hixos/.local/bin/claude' || true
     guest "$user_prefix HOME=/home/hixos claude --version" >"$smoke_dir/claude.log" 2>&1 || true
-    verify 'claude installs itself on the first start' yes "$(tail -n 1 "$smoke_dir/claude.log" | grep -q '(Claude Code)' && echo yes || echo no)"
+    verify 'claude installs itself on the first start' yes "$([[ "$(tail -n 1 "$smoke_dir/claude.log")" == *'(Claude Code)'* ]] && echo yes || echo no)"
     # The windows of the web apps, their content needs a look at the pictures
     for app in chatgpt claude; do
         guest "$user_prefix HOME=/home/hixos systemd-run --user --quiet --collect --unit=test-$app \$(sed -n 's/^Exec=//p' /usr/share/applications/hixos-$app.desktop)" || true
