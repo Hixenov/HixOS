@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<zone>
+  <short>HixOS</short>
+  <description>Everything from outside is closed, except KDE Connect and address setup for IPv6.</description>
+  <service name="kdeconnect"/>
+  <service name="dhcpv6-client"/>
+</zone>
