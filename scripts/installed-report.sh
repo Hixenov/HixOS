@@ -49,13 +49,13 @@ if [[ "$scenario" == dualboot ]]; then
         check "NVIDIA module for $kernel" yes "$(yes_if modinfo -k "$kernel" nvidia_drm)"
     done
     check 'NVIDIA module licence' 'Dual MIT/GPL' "$(modinfo -F license nvidia)"
-    check 'nouveau is switched off' yes "$(modprobe --showconfig | grep -qx 'blacklist nouveau' && echo yes || echo no)"
+    check 'nouveau is switched off' yes "$(yes_if grep -x 'blacklist nouveau' <(modprobe --showconfig))"
     check 'no nouveau in the initramfs' 0 "$(lsinitcpio "$initramfs" | grep -c nouveau)"
     check 'programs' '' "$(pacman -Q hixos-gaming hixos-dev hixos-apps lib32-nvidia-utils 2>&1 >/dev/null)"
     check 'no driver for another card' no "$(yes_if pacman -Q lib32-vulkan-radeon)"
     check 'groups of the user' 'yes no' "$(yes_if sh -c 'id -nG tester | grep -w gamemode') $(yes_if sh -c 'id -nG tester | grep -w docker')"
     check 'Docker waits for its first use' 'active inactive' "$(systemctl is-active docker.socket) $(systemctl is-active docker.service)"
-    check 'Docker runs a container' yes "$(docker run --rm hello-world 2>&1 | grep -q 'Hello from Docker' && echo yes || echo no)"
+    check 'Docker runs a container' yes "$(yes_if grep 'Hello from Docker' <(docker run --rm hello-world 2>&1))"
     check 'Flathub' flathub "$(flatpak remotes --system --columns=name | xargs)"
 else
     check 'no programs that nobody asked for' no "$(yes_if pacman -Q steam)"

@@ -39,6 +39,6 @@ for (( i = 0; i < 60; i++ )); do
 done
 check 'debug port only on this computer' 127.0.0.1:9222 "$(ss -Hltn 'sport = :9222' | awk '{print $4}' | xargs)"
 check 'the port answers like Chromium' yes \
-    "$(curl -fs --max-time 5 http://127.0.0.1:9222/json/version | grep -q webSocketDebuggerUrl && echo yes || echo no)"
+    "$(grep webSocketDebuggerUrl <(curl -fs --max-time 5 http://127.0.0.1:9222/json/version) >/dev/null && echo yes || echo no)"
 check 'nothing of it starts by itself' '' "$(grep -rl 9222 /etc/xdg/autostart /home/tester/.config/autostart 2>/dev/null | xargs)"
 sleep 20

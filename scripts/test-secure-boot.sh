@@ -211,7 +211,7 @@ run_case no-sbat no-sbat.efi all refuse 'No \.sbat section data'
 run_case foreign-key foreign.efi all refuse 'Binary is not authorized'
 
 # Without a key press the chooser starts HixOS by itself
-run_case chooser good.efi all boot 'HIXOS-BOOTED SecureBoot=1 shim=yes' 'menu\'
+run_case chooser good.efi all boot 'HIXOS-BOOTED SecureBoot=1 shim=yes' "menu\\"
 
 echo "== pictures"
 theme_screenshot

@@ -248,6 +248,7 @@ guest 'cat /etc/hixos/secureboot/mok.crt' >"$tmp/mok.crt"
 guest 'stat -c "%a %U" /etc/hixos/secureboot/mok.key' | { read -r mode; verify 'private key permissions' '600 root' "$mode"; }
 
 log "firewall, seen from outside"
+# shellcheck disable=SC2016
 guest 'cd /run && for port in 8000 1716; do systemd-run --quiet --unit "test-$port" python -m http.server "$port"; done; sleep 2'
 verify 'KDE Connect port is open' yes "$(curl -fs --max-time 5 -o /dev/null http://127.0.0.1:11716/ && echo yes || echo no)"
 verify 'other ports are closed' no "$(curl -fs --max-time 5 -o /dev/null http://127.0.0.1:18000/ && echo yes || echo no)"
