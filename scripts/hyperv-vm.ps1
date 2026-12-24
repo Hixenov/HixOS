@@ -17,7 +17,8 @@ pwsh -File scripts/hyperv-vm.ps1 -Eject
 [CmdletBinding()]
 param(
     [ValidatePattern('^vm-test-[0-9]+$')] [string] $Tag,
-    [string] $Folder = 'C:\HixOS-VM',
+    # Not in C:\: a new folder there can need administrator rights
+    [string] $Folder = (Join-Path $HOME 'HixOS-VM'),
     [ValidateRange(3, 16)] [int] $MemoryGB = 4,
     [switch] $DownloadOnly,
     # After the installation: take the ISO out, so the disk starts
