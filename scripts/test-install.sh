@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Install HixOS next to a fake Windows in QEMU and check that Windows survives.
 # Works on image files only. Needs Arch Linux with: qemu-base edk2-ovmf socat jq
-# mtools dosfstools ntfsprogs gptfdisk edk2-shell virt-firmware
+# mtools dosfstools ntfsprogs gptfdisk edk2-shell virt-firmware python
+# The packages of the build have to be in repo/ next to the ISO.
 set -euo pipefail
 
 usage() { echo "usage: ${0##*/} dualboot|second-disk <log-dir> <iso>" >&2; exit 2; }
@@ -11,6 +12,7 @@ scenario=$1
 mkdir -p -- "$2"
 smoke_dir=$(realpath -- "$2")
 iso=$(realpath -- "$3")
+packages=$(dirname -- "$iso")/repo
 report=$smoke_dir/report.txt
 : >"$report"
 
@@ -298,8 +300,98 @@ else
     echo "FAIL: the chooser has an old number of Windows" | tee -a "$report"
 fi
 
-log "update of the kernel and Limine, then a removed package"
-guest 'pacman -Sy --noconfirm linux limine' >"$smoke_dir/update.log" 2>&1 || echo "FAIL: pacman update" | tee -a "$report"
+# ---------- updates from a repository like the public one ----------
+# Its key exists only for this test. Installed systems get it the way they get
+# the real one: from the files of hixos-keyring.
+log "test repositories"
+export GNUPGHOME=$tmp/gnupg
+mkdir -m 700 "$GNUPGHOME"
+new_key() { # name: a main key and a subkey for signatures, prints the fingerprint
+    local fingerprint
+    gpg --batch --quiet --passphrase '' --quick-generate-key "$1" ed25519 cert never
+    fingerprint=$(gpg --list-keys --with-colons "=$1" | awk -F: '/^fpr/ {print $10; exit}')
+    gpg --batch --quiet --passphrase '' --quick-add-key "$fingerprint" ed25519 sign 2y
+    echo "$fingerprint"
+}
+newer_package() { # name, command to run in its files: the next pkgrel
+    local file version next
+    file=$(compgen -G "$packages/$1-[0-9]*.pkg.tar.zst")
+    rm -rf -- "$work/package"
+    mkdir -p -- "$work/package" "$work/built"
+    bsdtar -xpf "$file" -C "$work/package"
+    version=$(sed -n 's/^pkgver = //p' "$work/package/.PKGINFO")
+    next=${version%-*}-$((${version##*-} + 1))
+    sed -i "s/^pkgver = .*/pkgver = $next/" "$work/package/.PKGINFO"
+    # The list of checksums is optional, and it is wrong now
+    rm -f -- "$work/package/.MTREE" "$work/package/.BUILDINFO"
+    (cd "$work/package" && eval "$2" && bsdtar --zstd -cf "$work/built/$(basename -- "${file/"$version"/"$next"}")" -- .[A-Z]* *)
+    echo "$next"
+}
+cp -R -- "$packages" "$work/built"
+rm -f -- "$work"/built/hixos.*
+key=$(new_key 'HixOS test')
+stranger=$(new_key 'Somebody else')
+gpg --export "$key" >"$work/hixos.gpg"
+www=$work/www
+mkdir -- "$www" "$work/nothing"
+# The system has the packages of the ISO, then newer ones are published
+SIGN_KEY=$key KEYRING=$work/hixos.gpg "$here/prepare-repo.sh" "$work/built" "$work/nothing" "$www/first"
+rm -f -- "$work"/built/{hixos-boot,shim-signed-bin}-[0-9]*
+# A new comment gives another signature of Limine and another menu on the ESP
+new_boot=$(newer_package hixos-boot 'echo "# update test" | tee -a usr/bin/hixos-sign-limine >>usr/share/hixos/boot-menu/refind.conf')
+new_shim=$(newer_package shim-signed-bin true)
+SIGN_KEY=$key KEYRING=$work/hixos.gpg "$here/prepare-repo.sh" "$work/built" "$www/first" "$www/good"
+SIGN_KEY=$stranger "$here/prepare-repo.sh" "$work/built" "$www/first" "$www/stranger"
+cp -R -- "$www/good" "$www/unsigned"
+rm -- "$www"/unsigned/*.sig
+verify 'only new versions are published' 2 "$(find "$www/good" -name '*.pkg.tar.zst' | wc -l)"
+# Seen from the VM as 10.0.2.2
+python -m http.server 18080 --bind 127.0.0.1 --directory "$www" >"$smoke_dir/repo-server.log" 2>&1 &
+server_pid=$!
+
+log "subscribe the installed system"
+guest "base64 -d <<<'$(base64 -w 0 "$work/hixos.gpg")' >/usr/share/pacman/keyrings/hixos.gpg
+    echo $key:4: >/usr/share/pacman/keyrings/hixos-trusted
+    pacman-key --populate hixos
+    grep -qxF '[hixos]' /etc/pacman.conf ||
+        sed -i '/^\[core\]\$/i [hixos]\nSigLevel = Required DatabaseOptional\nInclude = /etc/pacman.d/hixos-mirrorlist\n' /etc/pacman.conf" \
+    >"$smoke_dir/subscribe.log" 2>&1 || echo "FAIL: cannot add the test key" | tee -a "$report"
+use_repo() { guest "echo 'Server = http://10.0.2.2:$1' >/etc/pacman.d/hixos-mirrorlist"; }
+installed='pacman -Q hixos-boot shim-signed-bin | cut -d " " -f 2 | xargs'
+old_versions=$(guest "$installed")
+loader_in() { # folder on the ESP
+    # shellcheck disable=SC2016
+    guest '. /etc/hixos/boot.conf; mount -o ro "PARTUUID=$ESP_PARTUUID" /mnt
+        cd "/mnt/EFI/'"$1"'" && sha256sum shimx64.efi mmx64.efi grubx64.efi; cd /; umount /mnt'
+}
+loader_before=$(loader_in hixos)
+snapshots='snapper --csvout list --columns number | tail -n +2 | xargs'
+snapshots_before=$(guest "$snapshots")
+expect_no_update() { # name, address, text in the message
+    use_repo "$2"
+    if guest 'LC_ALL=C pacman -Syu --noconfirm hixos-boot shim-signed-bin' >"$smoke_dir/update-$1.log" 2>&1; then
+        echo "FAIL: pacman accepted: $1" | tee -a "$report"
+    fi
+    verify "$1: pacman says why" yes "$(grep -qE "$3" "$smoke_dir/update-$1.log" && echo yes || echo no)"
+    verify "$1: nothing was installed" "$old_versions" "$(guest "$installed")"
+    guest 'rm -f /var/cache/pacman/pkg/{hixos-boot,shim-signed-bin}-*'
+}
+expect_no_update unreachable 18081/good 'failed to synchronize all databases'
+expect_no_update unsigned 18080/unsigned 'pkg\.tar\.zst\.sig.*404|required signature'
+expect_no_update stranger 18080/stranger 'required key missing from keyring|unknown trust|invalid or corrupted package'
+verify 'failed updates make no snapshots' "$snapshots_before" "$(guest "$snapshots")"
+
+log "update of everything with a new kernel image and Limine, then a removed package"
+use_repo 18080/good
+guest 'pacman -Syu --noconfirm linux limine' >"$smoke_dir/update.log" 2>&1 || echo "FAIL: pacman update" | tee -a "$report"
+kill "$server_pid" 2>/dev/null || true
+verify 'updated packages' "$new_boot $new_shim" "$(guest "$installed")"
+loader_after=$(loader_in hixos)
+verify 'the new loader is on the ESP' no "$([[ "$loader_after" == "$loader_before" ]] && echo yes || echo no)"
+verify 'the old loader is still there' "$loader_before" "$(loader_in hixos/previous)"
+# shellcheck disable=SC2016
+verify 'the boot entry for it is the last one' 'HixOS Previous Loader' \
+    "$(guest 'last=$(efibootmgr | sed -n "s/^BootOrder:.*,//p"); efibootmgr | sed -nE "s/^Boot$last\*? ([^\t]*).*/\1/p"')"
 guest 'pacman -Rdd --noconfirm plasma-login-manager' >"$smoke_dir/break.log" 2>&1 || echo "FAIL: pacman remove" | tee -a "$report"
 sleep 20
 guest 'snapper --csvout list --columns number,type,description; limine-snapper-list || true' >"$smoke_dir/snapshots.txt" 2>&1 || true
@@ -332,11 +424,12 @@ guest 'systemd-run --quiet --on-active=1 systemctl reboot'
 wait_chooser "$offset"
 keys ret
 sleep 4
-# linux → linux-lts → Snapshots, open it, skip the newest one (after the removal)
+# linux → linux-lts → Snapshots, open it. 5 and 4 belong to the removal, 3 is
+# after the update and 2 before it.
 keys down down ret
 sleep 1
 screenshot 31-snapshots-menu
-keys down down ret
+keys down down down down ret
 sleep 1
 keys down
 screenshot 32-snapshot-entry
@@ -344,6 +437,7 @@ keys ret
 wait_system 33-in-snapshot
 guest 'cat /proc/cmdline; findmnt -no FSTYPE,SOURCE /; ls -l /usr/bin/plasmalogin' >"$smoke_dir/in-snapshot.txt" 2>&1 || true
 verify 'root is a writable layer over the snapshot' overlay "$(guest 'findmnt -no FSTYPE /')"
+verify 'the snapshot is from before the update' "$old_versions" "$(guest "$installed")"
 verify 'the login manager is back in the snapshot' yes "$(guest '[ -e /usr/bin/plasmalogin ] && echo yes || echo no')"
 
 log "restore the snapshot"
@@ -371,6 +465,19 @@ verify 'the spare kernel' yes "$(guest 'uname -r' | sed 's/.*-lts.*/yes/')"
 verify 'root after the restore' btrfs "$(guest 'findmnt -no FSTYPE /')"
 verify 'the login manager after the restore' active "$(guest 'systemctl is-active plasmalogin')"
 verify 'Secure Boot after the restore' 1 "$(guest "$secure_boot")"
+verify 'packages after the restore' "$old_versions" "$(guest "$installed")"
+
+log "the loader from before the update"
+offset=$(stat -c %s "$serial")
+# shellcheck disable=SC2016
+guest 'efibootmgr -q -n "$(efibootmgr | sed -nE "s/^Boot([0-9A-F]{4})\*? HixOS Previous Loader.*/\1/p")"
+    systemd-run --quiet --on-active=1 systemctl reboot'
+verify 'the firmware starts the previous loader' yes \
+    "$(wait_serial 'starting Boot[0-9A-F]+ "HixOS Previous Loader"' 120 "$offset" && echo yes || echo no)"
+wait_system 41-previous-loader
+verify 'Secure Boot with the previous loader' 1 "$(guest "$secure_boot")"
+guest hixos-boot-deploy >"$smoke_dir/deploy-old.log" 2>&1 || echo "FAIL: hixos-boot-deploy after the restore" | tee -a "$report"
+verify 'the old loader is back in its place' "$loader_before" "$(loader_in hixos)"
 stop_vm
 
 log "Windows from the chooser"
