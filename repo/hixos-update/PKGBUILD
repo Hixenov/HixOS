@@ -1,0 +1,21 @@
+# Maintainer: Hixenov <205503302+Hixenov@users.noreply.github.com>
+
+pkgname='hixos-update'
+pkgver='1.0.0'
+pkgrel='1'
+pkgdesc='HixOS updates: a reminder on the desktop and one command for everything'
+url='https://github.com/Hixenov/HixOS'
+arch=('any')
+license=('GPL-2.0-or-later')
+depends=('arch-audit' 'bash' 'konsole' 'libnotify' 'pacman-contrib' 'sudo')
+source=('hixos-update' 'hixos-update-check' 'hixos-update.desktop'
+	'hixos-update-check.service' 'hixos-update-check.timer')
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
+
+package() {
+	install -Dm755 -t "${pkgdir}/usr/bin/" hixos-update hixos-update-check
+	install -Dm644 -t "${pkgdir}/usr/share/applications/" hixos-update.desktop
+	install -Dm644 -t "${pkgdir}/usr/lib/systemd/user/" hixos-update-check.{service,timer}
+	install -dm755 "${pkgdir}/usr/lib/systemd/user/timers.target.wants"
+	ln -s ../hixos-update-check.timer "${pkgdir}/usr/lib/systemd/user/timers.target.wants/"
+}

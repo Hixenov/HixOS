@@ -1,0 +1,6 @@
+[Unit]
+Description=Remind about HixOS updates every day
+
+[Timer]
+OnStartupSec=10min
+OnUnitActiveSec=1d

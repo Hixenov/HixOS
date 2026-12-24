@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Update HixOS
+Name[ru]=Обновить HixOS
+Comment=Packages of Arch, HixOS and Flatpak
+Comment[ru]=Пакеты Arch, HixOS и Flatpak
+Icon=system-software-update
+Exec=konsole -e hixos-update --window
+Categories=System;

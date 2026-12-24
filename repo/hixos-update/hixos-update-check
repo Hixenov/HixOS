@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# Remind about updates when some of them fix known vulnerabilities, or when the
+# last update was more than a week ago. Installs nothing.
+#
+# usage: hixos-update-check [--print]   --print: answer in the terminal, always
+set -euo pipefail
+
+max_days=7
+die() { echo "hixos-update-check: $*" >&2; exit 1; }
+case "${1:-}" in
+    '' | --print) ;;
+    *) echo "usage: hixos-update-check [--print]" >&2; exit 2 ;;
+esac
+# Updates are lost in a snapshot, so do not offer them there
+[[ -n "${1:-}" || "$(findmnt -no FSTYPE /)" != overlay ]] || exit 0
+
+status=0
+updates=$(checkupdates --nocolor) || status=$?
+# 2: nothing to update
+(( status == 0 || status == 2 )) || die "не удалось проверить обновления, есть ли интернет?"
+if [[ -z "$updates" ]]; then
+    echo "Обновлений нет."
+    exit 0
+fi
+count=$(wc -l <<<"$updates")
+# Only a hint: without an answer the reminder still works by age
+fixes=$(arch-audit --upgradable --quiet --quiet | sort -u) || fixes=
+
+last=$(sed -nE 's/^\[([^]]+)\] \[PACMAN\] starting full system upgrade$/\1/p' /var/log/pacman.log | tail -n 1)
+if [[ -n "$last" ]]; then last=$(date -d "$last" +%s); else last=$(stat -c %Y /etc/hixos/boot.conf); fi
+days=$((($(date +%s) - last) / 86400))
+
+text="Доступно обновлений: $count."
+[[ -z "$fixes" ]] || text+=" Закрывают уязвимости: $(paste -sd ' ' <<<"$fixes" | cut -c 1-120)."
+text+=" Дней с последнего обновления: $days."
+if [[ -n "${1:-}" ]]; then
+    echo "$text"
+    echo "$updates"
+    exit 0
+fi
+[[ -n "$fixes" ]] || (( days >= max_days )) || exit 0
+
+# Waits for the answer
+answer=$(notify-send --app-name=HixOS --icon=system-software-update --expire-time=0 \
+    --action=update='Обновить' --action=later='Позже' 'Обновления HixOS' "$text")
+[[ "$answer" != update ]] ||
+    systemd-run --user --quiet --collect konsole -e hixos-update --window

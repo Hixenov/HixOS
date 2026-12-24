@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Update the packages of Arch and HixOS, then Flatpak programs.
+set -euo pipefail
+
+# Started from the desktop, the window would close at once
+[[ "${1:-}" != --window ]] || trap 'read -r -p "Нажми Enter, чтобы закрыть окно." _ || true' EXIT
+
+die() { echo "hixos-update: $*" >&2; exit 1; }
+(( EUID != 0 )) || die "запусти без sudo, пароль спросит сама программа"
+[[ -e /etc/hixos/boot.conf ]] || die "работает только в установленной системе"
+[[ "$(findmnt -no FSTYPE /)" != overlay ]] ||
+    die "сейчас загружен снапшот, обновление пропадёт. Сначала восстанови его: sudo limine-snapper-restore"
+
+echo "Обновляю систему. До и после этого создаются снапшоты."
+sudo pacman -Syu
+if command -v flatpak >/dev/null && [[ -n "$(flatpak list --app --columns=application)" ]]; then
+    echo
+    echo "Обновляю программы Flatpak."
+    flatpak update
+fi
+
+echo
+if [[ -d "/usr/lib/modules/$(uname -r)" ]]; then
+    echo "Готово."
+else
+    echo "Готово. Обновилось ядро: перезагрузи ПК, когда будет удобно."
+fi

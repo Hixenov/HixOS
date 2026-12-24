@@ -1,0 +1,9 @@
+[Unit]
+Description=Remind about HixOS updates
+# Not on the live image, not for the login screen, only for people with sudo
+ConditionPathExists=/etc/hixos/boot.conf
+ConditionUser=!@system
+ConditionGroup=wheel
+
+[Service]
+ExecStart=/usr/bin/hixos-update-check
