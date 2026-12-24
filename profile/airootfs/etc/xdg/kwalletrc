@@ -1,0 +1,4 @@
+# Live system only: there is no password to lock a wallet with. Without this
+# Chromium shows an empty window until somebody creates one.
+[Wallet]
+Enabled=false

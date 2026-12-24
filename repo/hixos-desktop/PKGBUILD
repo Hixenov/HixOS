@@ -33,6 +33,8 @@ depends=(
 	powerdevil
 	spectacle
 	xdg-desktop-portal-kde
+	# Creates and opens the wallet with the login password. Chromium waits for it.
+	kwallet-pam
 	# Applications
 	ark
 	dolphin
