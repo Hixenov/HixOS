@@ -272,9 +272,9 @@ if guest 'set -e
     number() { efibootmgr | sed -nE "s/^Boot([0-9A-F]{4})\*? Windows Boot Manager.*/\1/p"; }
     order=$(efibootmgr | sed -n "s/^BootOrder: //p"); old=$(number)
     efibootmgr -q -b "$old" -B
-    efibootmgr -q -C -d /dev/vda -p 1 -L Placeholder -l "\\EFI\\none.efi"
-    efibootmgr -q -c -d /dev/vda -p 1 -L "Windows Boot Manager" -l "\\EFI\\Microsoft\\Boot\\bootmgfw.efi"
-    new=$(number); [ "$new" != "$old" ]; efibootmgr -q -o "${order//$old/$new}"
+    # With a number of its own: efibootmgr would take the free one again
+    efibootmgr -q -c -b 00AA -d /dev/vda -p 1 -L "Windows Boot Manager" -l "\\EFI\\Microsoft\\Boot\\bootmgfw.efi"
+    new=$(number); echo "$old -> $new"; [ "$new" = 00AA ]; efibootmgr -q -o "${order//$old/$new}"
     systemctl start hixos-boot-menu.service
     . /etc/hixos/boot.conf; mount -o ro "PARTUUID=$ESP_PARTUUID" /mnt
     grep -q "firmware_bootnum $new" /mnt/EFI/hixos/menu/refind.conf; umount /mnt; efibootmgr' >"$smoke_dir/new-number.txt" 2>&1; then
