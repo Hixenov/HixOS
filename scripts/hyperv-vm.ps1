@@ -19,6 +19,8 @@ param(
     [ValidatePattern('^vm-test-[0-9]+$')] [string] $Tag,
     # Not in C:\: a new folder there can need administrator rights
     [string] $Folder = (Join-Path $HOME 'HixOS-VM'),
+    # The most it may take. It starts with 2 GB and grows, so it also fits a
+    # computer with 8 GB
     [ValidateRange(3, 16)] [int] $MemoryGB = 4,
     [switch] $DownloadOnly,
     # After the installation: take the ISO out, so the disk starts
@@ -98,8 +100,9 @@ if (Get-VM -Name $name -ErrorAction Ignore) { throw "VM $name уже есть. �
 if (Test-Path -LiteralPath $disk) { throw "Файл $disk уже есть, не трогаю его" }
 # The file grows with its contents. hixos-install wants 40 GiB for the system.
 New-VHD -Path $disk -SizeBytes 60GB -Dynamic | Out-Null
-$vm = New-VM -Name $name -Generation 2 -MemoryStartupBytes ($MemoryGB * 1GB) -VHDPath $disk -Path $Folder -SwitchName 'Default Switch'
-Set-VM -VM $vm -ProcessorCount 4 -StaticMemory -AutomaticCheckpointsEnabled $false -CheckpointType Disabled `
+$vm = New-VM -Name $name -Generation 2 -MemoryStartupBytes 2GB -VHDPath $disk -Path $Folder -SwitchName 'Default Switch'
+Set-VM -VM $vm -ProcessorCount 4 -DynamicMemory -MemoryMinimumBytes 2GB `
+    -MemoryMaximumBytes ($MemoryGB * 1GB) -AutomaticCheckpointsEnabled $false -CheckpointType Disabled `
     -AutomaticStartAction Nothing -AutomaticStopAction ShutDown
 $dvd = Add-VMDvdDrive -VM $vm -Path $iso -Passthru
 # The ISO is not signed
