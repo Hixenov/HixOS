@@ -1,0 +1,51 @@
+name: draft-release
+
+# Started by hand only. Puts the ISO of a finished build into a draft release,
+# because artifacts are too small for it. A draft is visible only to people who
+# can write to the repository.
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Run of the build workflow whose ISO to take
+        required: true
+
+permissions:
+  contents: write
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  draft:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN_ID: ${{ inputs.run_id }}
+    steps:
+      - name: Check the input
+        run: '[[ "$RUN_ID" =~ ^[0-9]+$ ]]'
+      - name: Take the ISO from the cache
+        uses: actions/cache/restore@v6
+        with:
+          path: out
+          key: iso-${{ inputs.run_id }}-1
+          restore-keys: iso-${{ inputs.run_id }}-
+          fail-on-cache-miss: true
+      # A release file must be smaller than 2 GiB
+      - name: Split the ISO
+        run: |
+          cd out
+          sha256sum -c ./*.iso.sha256
+          split --bytes=1900M --numeric-suffixes=1 --suffix-length=1 ./*.iso "$(basename ./*.iso).part"
+          ls -l
+      - name: Create the draft
+        run: |
+          commit=$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID" --jq .head_sha)
+          gh release create "vm-test-$RUN_ID" --draft --prerelease --target "$commit" \
+            --title "Test ISO, run $RUN_ID" \
+            --notes "Commit $commit. For a virtual machine: scripts/hyperv-vm.ps1" \
+            out/*.iso.part* out/*.iso.sha256

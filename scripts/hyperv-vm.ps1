@@ -1,0 +1,104 @@
+#Requires -Version 7
+<#
+.SYNOPSIS
+Download the test ISO and create a Hyper-V machine for it.
+
+.DESCRIPTION
+The machine gets one new disk file and the ISO, no disk of this computer.
+Existing machines and disk files are never changed. Without administrator
+rights the script downloads and checks the ISO, then asks Windows for the
+rights to create the machine.
+
+.EXAMPLE
+pwsh -File scripts/hyperv-vm.ps1 -Tag vm-test-123
+pwsh -File scripts/hyperv-vm.ps1 -DownloadOnly -Tag vm-test-123
+pwsh -File scripts/hyperv-vm.ps1 -Eject
+#>
+[CmdletBinding()]
+param(
+    [ValidatePattern('^vm-test-[0-9]+$')] [string] $Tag,
+    [string] $Folder = 'C:\HixOS-VM',
+    [ValidateRange(3, 16)] [int] $MemoryGB = 4,
+    [switch] $DownloadOnly,
+    # After the installation: take the ISO out, so the disk starts
+    [switch] $Eject
+)
+$ErrorActionPreference = 'Stop'
+$name = 'HixOS'
+$disk = Join-Path $Folder 'HixOS.vhdx'
+# Which release the ISO in the folder came from
+$tagFile = Join-Path $Folder 'tag.txt'
+
+function Test-Admin {
+    $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
+    ([Security.Principal.WindowsPrincipal] $identity).IsInRole('Administrators')
+}
+function Get-VerifiedIso {
+    $list = Get-ChildItem -LiteralPath $Folder -Filter '*.iso.sha256' -ErrorAction Ignore |
+        Sort-Object LastWriteTime -Descending | Select-Object -First 1
+    if (-not $list) { return }
+    $hash, $file = (Get-Content -LiteralPath $list.FullName -TotalCount 1) -split '\s+\*?', 2
+    $iso = Join-Path $Folder (Split-Path $file -Leaf)
+    if ((Test-Path -LiteralPath $iso) -and (Get-FileHash -LiteralPath $iso -Algorithm SHA256).Hash -eq $hash) { $iso }
+}
+function Get-Iso {
+    if (-not $Tag) { throw 'Укажи -Tag, например vm-test-123' }
+    $free = (Get-PSDrive (Split-Path $Folder -Qualifier).TrimEnd(':')).Free
+    if ($free -lt 25GB) { throw ('Нужно 25 ГБ свободного места, есть {0:N0}' -f ($free / 1GB)) }
+    New-Item -ItemType Directory -Force $Folder | Out-Null
+    Write-Host 'Скачиваю ISO, 2,5 ГБ'
+    gh release download $Tag --repo Hixenov/HixOS --dir $Folder --clobber
+    if ($LASTEXITCODE) { throw 'Не скачалось' }
+    $parts = Get-ChildItem -LiteralPath $Folder -Filter '*.iso.part*' | Sort-Object Name
+    if (-not $parts) { throw 'В выпуске нет частей ISO' }
+    $target = $parts[0].FullName -replace '\.part\d+$'
+    $out = [IO.File]::Create($target)
+    try {
+        foreach ($part in $parts) {
+            $in = [IO.File]::OpenRead($part.FullName)
+            try { $in.CopyTo($out, 4MB) } finally { $in.Dispose() }
+        }
+    } finally { $out.Dispose() }
+    $iso = Get-VerifiedIso
+    if (-not $iso) { throw 'Контрольная сумма ISO не совпала, запусти ещё раз' }
+    $parts | Remove-Item
+    Set-Content -LiteralPath $tagFile $Tag
+    Write-Host "Контрольная сумма совпала: $iso"
+    $iso
+}
+
+if (-not $Eject) {
+    $known = Get-Content -LiteralPath $tagFile -ErrorAction Ignore
+    $iso = if (-not $Tag -or $Tag -eq $known) { Get-VerifiedIso }
+    if (-not $iso) { $iso = Get-Iso }
+    if ($DownloadOnly) { return }
+}
+if (-not (Test-Admin)) {
+    $arguments = '-NoExit', '-ExecutionPolicy', 'Bypass', '-File', "`"$PSCommandPath`"", '-Folder', "`"$Folder`"", '-MemoryGB', $MemoryGB
+    if ($Eject) { $arguments += '-Eject' }
+    Start-Process pwsh -Verb RunAs -ArgumentList $arguments
+    return
+}
+if (-not (Get-Command New-VM -ErrorAction Ignore)) { throw 'Hyper-V выключен' }
+
+if ($Eject) {
+    Get-VMDvdDrive -VMName $name | Set-VMDvdDrive -Path $null
+    Set-VMFirmware -VMName $name -FirstBootDevice (Get-VMHardDiskDrive -VMName $name)
+    Write-Host 'ISO вынут, VM запустится с диска'
+    return
+}
+
+if (Get-VM -Name $name -ErrorAction Ignore) { throw "VM $name уже есть. Открой её: vmconnect localhost $name" }
+if (Test-Path -LiteralPath $disk) { throw "Файл $disk уже есть, не трогаю его" }
+# The file grows with its contents. hixos-install wants 40 GiB for the system.
+New-VHD -Path $disk -SizeBytes 60GB -Dynamic | Out-Null
+$vm = New-VM -Name $name -Generation 2 -MemoryStartupBytes ($MemoryGB * 1GB) -VHDPath $disk -Path $Folder -SwitchName 'Default Switch'
+Set-VM -VM $vm -ProcessorCount 4 -StaticMemory -AutomaticCheckpointsEnabled $false -CheckpointType Disabled `
+    -AutomaticStartAction Nothing -AutomaticStopAction ShutDown
+$dvd = Add-VMDvdDrive -VM $vm -Path $iso -Passthru
+# The ISO is not signed
+Set-VMFirmware -VM $vm -EnableSecureBoot Off -FirstBootDevice $dvd
+Set-VMVideo -VM $vm -ResolutionType Single -HorizontalResolution 1600 -VerticalResolution 900
+Start-VM -VM $vm
+vmconnect localhost $name
+Write-Host "VM $name запущена"
