@@ -199,10 +199,11 @@ if [[ "$scenario" == dualboot ]]; then
     expect_refusal refuse-same-partition 'разные разделы' да vda5 vda5
     expect_refusal refuse-wrong-name 'нужно было набрать' да vda5 vda4 vda1 "${user_answers[@]}" vda4
     expect_refusal refuse-esp-write 'отменено' да vda5 vda4 vda1 "${user_answers[@]}" vda5 vda4 нет
+    # In a mount namespace of its own, where the desktop does not look into it
     # shellcheck disable=SC2016
-    guest 'mkdir -p /tmp/e && mount /dev/vda1 /tmp/e && fallocate -l $(($(df --output=avail -B1 /tmp/e | tail -n 1) - 5000000)) /tmp/e/filler && umount /tmp/e'
+    guest 'mkdir -p /tmp/e && unshare --mount bash -ec '\''mount /dev/vda1 /tmp/e; fallocate -l $(($(df --output=avail -B1 /tmp/e | tail -n 1) - 5000000)) /tmp/e/filler; umount /tmp/e'\'
     expect_refusal refuse-full-esp 'на ESP мало места' да vda5 vda4 vda1
-    guest 'mount /dev/vda1 /tmp/e && rm /tmp/e/filler && umount /tmp/e'
+    guest "unshare --mount bash -ec 'mount /dev/vda1 /tmp/e; rm /tmp/e/filler; umount /tmp/e'"
 else
     user_answers+=(нет)
 fi
