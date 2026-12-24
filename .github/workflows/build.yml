@@ -229,7 +229,7 @@ jobs:
           key: shots-install-second-disk-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: shots-install-second-disk-${{ github.run_id }}-
       - name: Put the install screenshots next to the smoke ones
-        run: if [[ -d install ]]; then cp -r install/. smoke/; fi
+        run: if [[ -d install ]]; then cp -R install/. smoke/; fi
       - name: Replace the ci-screenshots branch
         working-directory: smoke
         env:
