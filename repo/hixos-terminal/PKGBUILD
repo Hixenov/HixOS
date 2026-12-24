@@ -3,12 +3,12 @@
 
 pkgname='hixos-terminal'
 pkgver='1.0.0'
-pkgrel='4'
+pkgrel='5'
 pkgdesc='HixOS terminal look: Ghostty, Fish, Starship and fastfetch in Tokyo Night colors'
 url='https://github.com/Hixenov/HixOS'
 arch=('any')
 license=('GPL-2.0-or-later')
-depends=('bat' 'cybercenter' 'eza' 'fastfetch' 'fish' 'fzf' 'ghostty' 'starship' 'ttf-meslo-nerd' 'zoxide')
+depends=('bat' 'btop' 'cybercenter' 'eza' 'fastfetch' 'fish' 'fzf' 'ghostty' 'starship' 'ttf-meslo-nerd' 'zoxide')
 
 package() {
 	local file
