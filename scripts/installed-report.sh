@@ -2,6 +2,8 @@
 # Runs inside the freshly installed test system as root, sent by test-install.sh
 set -uo pipefail
 export LC_ALL=C.UTF-8
+# dualboot: everything is installed, second-disk: only the desktop
+scenario=${scenario:-dualboot}
 
 check() { # name, expected, actual
     if [[ "$3" == "$2" ]]; then echo "ok: $1 = $3"; else echo "FAIL: $1: expected '$2', got '$3'"; fi
@@ -25,8 +27,9 @@ check 'ESP is not in fstab' '' "$(grep -iE "$esp|/efi" /etc/fstab)"
 check 'both kernels in the menu' 2 "$(grep -cE '^ *//(linux|linux-lts)$' /boot/limine.conf)"
 check 'kernel hashes in the menu' yes "$(yes_if grep -E 'path: boot\(\):.*#[0-9a-f]{128}' /boot/limine.conf)"
 check 'Windows in the menu' yes "$(yes_if grep -x '/Windows' /boot/limine.conf)"
-check 'first boot entry' HixOS "$(efibootmgr | awk '/^BootOrder:/ {split($2, o, ",")} END {print o[1]}' |
+check 'first boot entry' 'HixOS Boot Menu' "$(efibootmgr | awk '/^BootOrder:/ {split($2, o, ",")} END {print o[1]}' |
     xargs -I{} sh -c "efibootmgr | sed -nE 's/^Boot{}\*? ([^\t]*).*/\1/p'")"
+check 'spare boot entry without the chooser' 1 "$(efibootmgr | grep -cP '^Boot[0-9A-F]{4}\*? HixOS(\t|$)')"
 check 'boot entries of Limine itself' 0 "$(efibootmgr | grep -c 'limine')"
 check 'snapper config' root "$(snapper --csvout list-configs --columns config | tail -n 1)"
 check 'the user is in wheel' yes "$(yes_if sh -c 'id -nG tester | grep -w wheel')"
@@ -35,4 +38,27 @@ check 'sudo asks for a password' no "$(yes_if runuser -u tester -- sudo -n true)
 check 'no repository of the live image' no "$(yes_if grep -F '[hixos]' /etc/pacman.conf)"
 check 'terminal settings for the user' yes "$(yes_if test -s /home/tester/.config/fish/config.fish)"
 check 'nothing unsigned on /boot' '' "$(find /boot -iname '*.efi' -printf '%p ')"
+check 'firewall' 'active hixos' "$(systemctl is-active firewalld) $(firewall-cmd --get-default-zone)"
+check 'open services' 'dhcpv6-client kdeconnect' "$(firewall-cmd --list-services | tr ' ' '\n' | sort | xargs)"
+check 'open ports' '' "$(firewall-cmd --list-ports)"
+initramfs=$(find /boot -name '*initramfs*' -size +1M | sort | head -n 1)
+if [[ "$scenario" == dualboot ]]; then
+    # All programs, and the driver for a made-up RTX 5080
+    for kernel in /usr/lib/modules/*/; do
+        kernel=$(basename "$kernel")
+        check "NVIDIA module for $kernel" yes "$(yes_if modinfo -k "$kernel" nvidia_drm)"
+    done
+    check 'NVIDIA module licence' 'Dual MIT/GPL' "$(modinfo -F license nvidia)"
+    check 'nouveau is switched off' yes "$(modprobe --showconfig | grep -qx 'blacklist nouveau' && echo yes || echo no)"
+    check 'no nouveau in the initramfs' 0 "$(lsinitcpio "$initramfs" | grep -c nouveau)"
+    check 'programs' '' "$(pacman -Q hixos-gaming hixos-dev hixos-apps lib32-nvidia-utils 2>&1 >/dev/null)"
+    check 'no driver for another card' no "$(yes_if pacman -Q lib32-vulkan-radeon)"
+    check 'groups of the user' 'yes no' "$(yes_if sh -c 'id -nG tester | grep -w gamemode') $(yes_if sh -c 'id -nG tester | grep -w docker')"
+    check 'Docker waits for its first use' 'active inactive' "$(systemctl is-active docker.socket) $(systemctl is-active docker.service)"
+    check 'Docker runs a container' yes "$(docker run --rm hello-world 2>&1 | grep -q 'Hello from Docker' && echo yes || echo no)"
+    check 'Flathub' flathub "$(flatpak remotes --system --columns=name | xargs)"
+else
+    check 'no programs that nobody asked for' no "$(yes_if pacman -Q steam)"
+    check 'no driver of NVIDIA' no "$(yes_if pacman -Q nvidia-utils)"
+fi
 check 'failed units' '' "$(systemctl --failed --plain --no-legend | awk '{print $1}' | xargs)"

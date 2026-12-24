@@ -50,13 +50,13 @@ make_windows_disk() {
     dd if="$work/ntfs.img" of="$windows" bs=1M seek=117 conv=notrunc status=none
 }
 if [[ "$scenario" == dualboot ]]; then
-    make_windows_disk 28G
+    make_windows_disk 48G
     sgdisk -n 4:0:+2G -t 4:8300 -n 5:0:0 -t 5:8300 "$windows" >/dev/null
     disks=(-drive "if=virtio,format=raw,file=$windows")
     root=vda5 boot=vda4 esp=vda1
 else
     make_windows_disk 1G
-    truncate -s 28G "$linux"
+    truncate -s 48G "$linux"
     sgdisk -n 1:2048:+300M -t 1:ef00 -n 2:0:+2G -t 2:8300 -n 3:0:0 -t 3:8300 "$linux" >/dev/null
     disks=(-drive "if=virtio,format=raw,file=$windows" -drive "if=virtio,format=raw,file=$linux")
     root=vdb3 boot=vdb2 esp=vdb1
@@ -90,7 +90,7 @@ start_vm() { # name, extra QEMU options
         -global driver=cfi.pflash01,property=secure,value=on \
         -drive "if=pflash,format=raw,unit=0,readonly=on,file=$secure_code" \
         -drive "if=pflash,format=raw,unit=1,file=$tmp/vars.fd" \
-        "${disks[@]}" -vga std -nic user,model=virtio-net-pci \
+        "${disks[@]}" -vga std -nic "user,model=virtio-net-pci,hostfwd=tcp:127.0.0.1:18000-:8000,hostfwd=tcp:127.0.0.1:11716-:1716" \
         "${agent_devices[@]}" -serial "file:$serial" "$@" &
     qemu_pid=$!
     while [[ ! -S "$tmp/monitor" ]]; do sleep 0.2; done
@@ -116,6 +116,16 @@ wait_serial() { # pattern, seconds, offset
         sleep 0.5
     done
 }
+quit_vm() { # for a VM without a running system
+    kill "$qemu_pid" 2>/dev/null || true
+    wait "$qemu_pid" 2>/dev/null || true
+    qemu_pid=
+    rm -f -- "$tmp/monitor" "$tmp/agent"
+}
+wait_chooser() { # offset in the serial log
+    wait_serial 'starting Boot[0-9A-F]+ "HixOS Boot Menu"' 120 "$1" || give_up "the system chooser did not start"
+    sleep 4
+}
 wait_system() { # screenshot name: wait for a finished boot
     agent_connect || give_up "the guest agent did not answer"
     guest 'timeout 180 systemctl is-system-running --wait' >/dev/null 2>&1 || true
@@ -126,7 +136,7 @@ run_installer() { # log name, answers line by line
     local name=$1 answers status=0
     shift
     answers=$(printf '%s\n' "$@" | base64 -w 0)
-    guest "base64 -d <<<'$answers' | env HOME=/root TERM=xterm-256color LANG=ru_RU.UTF-8 HIXOS_EXTRA_PACKAGES=qemu-guest-agent hixos-install >/root/$name.log 2>&1" || status=$?
+    guest "base64 -d <<<'$answers' | env HOME=/root TERM=xterm-256color LANG=ru_RU.UTF-8 HIXOS_EXTRA_PACKAGES=qemu-guest-agent $fake_card hixos-install >/root/$name.log 2>&1" || status=$?
     guest "cat /root/$name.log" >"$smoke_dir/$name.log"
     return "$status"
 }
@@ -155,8 +165,14 @@ guest 'systemctl is-system-running --wait' >/dev/null 2>&1 || true
 guest "efibootmgr --quiet --create --disk /dev/vda --part 1 --label 'Windows Boot Manager' --loader '\\EFI\\Microsoft\\Boot\\bootmgfw.efi' --unicode" ||
     give_up "cannot add the Windows boot entry"
 
+# Dual boot gets all programs and the driver for a made-up RTX 5080, the other
+# scenario only the desktop and the card of the VM
 user_answers=(tester 'correct horse' 'correct horse' '')
+fake_card=
 if [[ "$scenario" == dualboot ]]; then
+    user_answers+=(да)
+    fake_card=HIXOS_PCI_DIR=/tmp/pci
+    guest 'mkdir -p /tmp/pci/1; cd /tmp/pci/1; echo 0x030000 >class; echo 0x10de >vendor; echo 0x2c02 >device'
     log "the installer window, the way a user opens it"
     guest 'until pgrep -x plasmashell; do sleep 1; done; sleep 15' >/dev/null
     # shellcheck disable=SC2016
@@ -187,6 +203,8 @@ if [[ "$scenario" == dualboot ]]; then
     guest 'mkdir -p /tmp/e && mount /dev/vda1 /tmp/e && fallocate -l $(($(df --output=avail -B1 /tmp/e | tail -n 1) - 5000000)) /tmp/e/filler && umount /tmp/e'
     expect_refusal refuse-full-esp 'на ESP мало места' да vda5 vda4 vda1
     guest 'mount /dev/vda1 /tmp/e && rm /tmp/e/filler && umount /tmp/e'
+else
+    user_answers+=(нет)
 fi
 
 log "installation"
@@ -206,22 +224,63 @@ verify 'NTFS partition' "$ntfs_before" "$(region 117 300 | sha256sum)"
 esp_after=$(esp_files)
 if [[ "$scenario" == dualboot ]]; then
     verify 'Windows files on the ESP' "$esp_before" "$(grep -v '  ./EFI/hixos/' <<<"$esp_after")"
-    verify 'new files on the ESP' 'grubx64.efi mmx64.efi shimx64.efi' \
-        "$(sed -n 's|.*  \./EFI/hixos/||p' <<<"$esp_after" | sort | xargs)"
+    verify 'new files on the ESP' \
+        'grubx64.efi menu/grubx64.efi menu/mmx64.efi menu/refind.conf menu/shimx64.efi mmx64.efi shimx64.efi' \
+        "$(sed -n 's|.*  \./EFI/hixos/||p' <<<"$esp_after" | grep -v '^menu/icons/' | LC_ALL=C sort | xargs)"
 else
     verify 'whole Windows disk' "$disk_before" "$(sha256sum <"$windows")"
 fi
 
 log "first boot"
 start_vm 2-first-boot
-wait_serial 'HixOS|Limine' 60 0 || true
-sleep 2
+wait_chooser 0
+screenshot 18-chooser-hixos
+keys right
+sleep 1
+screenshot 19-chooser-windows
+keys left ret
+sleep 1.5
 screenshot 20-limine-menu
 wait_system 21-login-screen
-guest "$(<"$here/installed-report.sh")" | tee -a "$report"
+guest "scenario=$scenario; $(<"$here/installed-report.sh")" | tee -a "$report"
 guest 'cat /boot/limine.conf' >"$smoke_dir/limine.conf"
 guest 'cat /etc/hixos/secureboot/mok.crt' >"$tmp/mok.crt"
 guest 'stat -c "%a %U" /etc/hixos/secureboot/mok.key' | { read -r mode; verify 'private key permissions' '600 root' "$mode"; }
+
+log "firewall, seen from outside"
+guest 'cd /run && for port in 8000 1716; do systemd-run --quiet --unit "test-$port" python -m http.server "$port"; done; sleep 2'
+verify 'KDE Connect port is open' yes "$(curl -fs --max-time 5 -o /dev/null http://127.0.0.1:11716/ && echo yes || echo no)"
+verify 'other ports are closed' no "$(curl -fs --max-time 5 -o /dev/null http://127.0.0.1:18000/ && echo yes || echo no)"
+guest 'systemctl stop test-8000 test-1716'
+
+if [[ "$scenario" == dualboot ]]; then
+    log "programs in the desktop of the new user"
+    guest "$(<"$here/programs-report.sh")" 2>"$smoke_dir/programs.log" | tee -a "$report"
+    screenshot 22-tradingview-claude
+    guest "pkill -x tradingview; ${user_prefix/hixos/tester} systemd-run --user --quiet --unit=test-steam steam"
+    verify 'Steam starts its window' yes "$(guest 'for i in {1..240}; do pgrep -f steamwebhelper >/dev/null && { echo yes; exit; }; sleep 1; done; echo no')"
+    sleep 25
+    screenshot 23-steam
+    guest 'journalctl --user-unit=test-steam --no-pager | tail -n 80' >"$smoke_dir/steam.log" 2>&1 || true
+    guest 'loginctl terminate-user tester; rm -f /etc/sudoers.d/99-test /etc/plasmalogin.conf.d/99-test.conf; systemctl restart plasmalogin' || true
+fi
+
+log "Windows gets another number in the firmware"
+# shellcheck disable=SC2016
+if guest 'set -e
+    number() { efibootmgr | sed -nE "s/^Boot([0-9A-F]{4})\*? Windows Boot Manager.*/\1/p"; }
+    order=$(efibootmgr | sed -n "s/^BootOrder: //p"); old=$(number)
+    efibootmgr -q -b "$old" -B
+    efibootmgr -q -C -d /dev/vda -p 1 -L Placeholder -l "\\EFI\\none.efi"
+    efibootmgr -q -c -d /dev/vda -p 1 -L "Windows Boot Manager" -l "\\EFI\\Microsoft\\Boot\\bootmgfw.efi"
+    new=$(number); [ "$new" != "$old" ]; efibootmgr -q -o "${order//$old/$new}"
+    systemctl start hixos-boot-menu.service
+    . /etc/hixos/boot.conf; mount -o ro "PARTUUID=$ESP_PARTUUID" /mnt
+    grep -q "firmware_bootnum $new" /mnt/EFI/hixos/menu/refind.conf; umount /mnt; efibootmgr' >"$smoke_dir/new-number.txt" 2>&1; then
+    echo "ok: the chooser follows the number" | tee -a "$report"
+else
+    echo "FAIL: the chooser has an old number of Windows" | tee -a "$report"
+fi
 
 log "update of the kernel and Limine, then a removed package"
 guest 'pacman -Sy --noconfirm linux limine' >"$smoke_dir/update.log" 2>&1 || echo "FAIL: pacman update" | tee -a "$report"
@@ -230,7 +289,14 @@ sleep 20
 guest 'snapper --csvout list --columns number,type,description; limine-snapper-list || true' >"$smoke_dir/snapshots.txt" 2>&1 || true
 guest 'cat /boot/limine.conf' >"$smoke_dir/limine-after-update.conf"
 verify 'snapshots in the boot menu' yes "$(grep -q 'snapshot' "$smoke_dir/limine-after-update.conf" && echo yes || echo no)"
-stop_vm
+# 3 s are enough for a person, but not for the screenshots below
+guest "sed -i 's/^timeout:.*/timeout: 15/' /boot/limine.conf"
+
+log "restart into Windows from the desktop"
+offset=$(stat -c %s "$serial")
+guest 'systemd-run --quiet --on-active=1 hixos-windows --now'
+verify 'the Windows button' yes "$(wait_serial 'starting Boot[0-9A-F]+ "Windows Boot Manager"' 120 "$offset" && wait_serial 'UEFI Interactive Shell' 60 "$offset" && echo yes || echo no)"
+quit_vm
 
 log "Secure Boot with the key of the installed system"
 virt-fw-vars --loglevel warning --inplace "$tmp/vars.fd" --enroll-microsoft --secure-boot \
@@ -243,10 +309,11 @@ verify 'the login manager is gone' no "$(guest '[ -e /usr/bin/plasmalogin ] && e
 
 log "boot the snapshot from the menu"
 offset=$(stat -c %s "$serial")
-# In the background: a direct reboot never answers, and the menu closes after 5 s
+# In the background: a direct reboot never answers
 guest 'systemd-run --quiet --on-active=1 systemctl reboot'
-wait_serial 'starting Boot[0-9A-F]+ "HixOS"' 120 "$offset" || give_up "no restart into the menu"
-sleep 2
+wait_chooser "$offset"
+keys ret
+sleep 4
 # linux → linux-lts → Snapshots, open it, skip the newest one (after the removal)
 keys down down ret
 sleep 1
@@ -276,32 +343,49 @@ guest 'export LC_ALL=C.UTF-8; cd /run; mkfifo answers; exec 3<>answers; : >resto
     cat restore.log; exit $status' >"$smoke_dir/restore.log" 2>&1 || echo "FAIL: limine-snapper-restore" | tee -a "$report"
 stop_vm
 start_vm 4-restored
+wait_chooser 0
+keys ret
+sleep 4
+# The second kernel, for a day when the first one does not work
+keys down ret
 wait_system 40-restored
+verify 'the spare kernel' yes "$(guest 'uname -r' | sed 's/.*-lts.*/yes/')"
 verify 'root after the restore' btrfs "$(guest 'findmnt -no FSTYPE /')"
 verify 'the login manager after the restore' active "$(guest 'systemctl is-active plasmalogin')"
 verify 'Secure Boot after the restore' 1 "$(guest "$secure_boot")"
 stop_vm
 
-log "Windows from the menu"
+log "Windows from the chooser"
 # The stand-in for Windows is not signed, so this part runs without Secure Boot
 virt-fw-vars --loglevel warning --inplace "$tmp/vars.fd" --set-false SecureBootEnable
+windows_starts() { # name of the check
+    if wait_serial 'UEFI Interactive Shell' 60 0; then
+        echo "ok: $1 starts bootmgfw.efi" | tee -a "$report"
+    else
+        echo "FAIL: $1 did not start bootmgfw.efi" | tee -a "$report"
+    fi
+    verify "restart before Windows, $1" yes "$(grep -acE 'starting Boot[0-9A-F]+ "Windows Boot Manager"' "$serial" | sed 's/^[1-9].*/yes/')"
+}
 start_vm 5-windows
-wait_serial 'starting Boot[0-9A-F]+ "HixOS"' 60 0 || true
-sleep 2
+wait_chooser 0
+keys right
+sleep 1
+keys ret
+windows_starts 'the chooser'
+screenshot 51-windows
+quit_vm
+
+log "Windows from Limine, without the chooser"
+start_vm 6-windows-limine
+wait_chooser 0
+keys ret
+sleep 4
 # linux → HixOS → Windows
 keys up up
-screenshot 50-windows-entry
+screenshot 52-windows-in-limine
 keys ret
-if wait_serial 'UEFI Interactive Shell' 60 0; then
-    echo "ok: the Windows entry starts bootmgfw.efi" | tee -a "$report"
-else
-    echo "FAIL: the Windows entry did not start bootmgfw.efi" | tee -a "$report"
-fi
-screenshot 51-windows
-verify 'restart before Windows' yes "$(grep -acE 'starting Boot[0-9A-F]+ "Windows Boot Manager"' "$serial" | sed 's/^[1-9].*/yes/')"
-kill "$qemu_pid"
-wait "$qemu_pid" 2>/dev/null || true
-qemu_pid=
+windows_starts 'Limine'
+quit_vm
 
 log "Windows files at the end"
 verify 'partition table at the end' "$table_before" "$(partition_table)"

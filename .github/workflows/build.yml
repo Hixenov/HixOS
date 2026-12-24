@@ -33,9 +33,12 @@ jobs:
       - name: Check shell scripts
         run: |
           mapfile -t scripts < <(git ls-files 'scripts/*.sh' 'installer/*.sh' \
-            installer/hixos-install 'repo/hixos-boot/hixos-*')
+            installer/hixos-install repo/hixos-gpu/hixos-gpu repo/hixos-apps/hixos-extras \
+            repo/hixos-apps/tradingview/tradingview-claude repo/hixos-boot/hixos-{boot-deploy,secureboot,sign-limine,windows})
           for script in "${scripts[@]}"; do bash -n "$script"; done
           shellcheck "${scripts[@]}"
+      - name: Check the choice of video drivers
+        run: scripts/tests/gpu-test.sh
       - name: Check Fish configuration
         run: |
           mapfile -t files < <(git ls-files '*.fish')
@@ -164,7 +167,7 @@ jobs:
   install:
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
