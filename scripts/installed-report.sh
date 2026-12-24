@@ -41,7 +41,16 @@ check 'this snapshot is in the boot menu' yes \
 check 'the user is in wheel' yes "$(yes_if sh -c 'id -nG tester | grep -w wheel')"
 check 'no live user' no "$(yes_if id hixos)"
 check 'sudo asks for a password' no "$(yes_if runuser -u tester -- sudo -n true)"
-check 'no repository of the live image' no "$(yes_if grep -F '[hixos]' /etc/pacman.conf)"
+check 'no repository of the live image' no "$(yes_if grep -F 'hixos-repo' /etc/pacman.conf)"
+if [[ -e /usr/share/pacman/keyrings/hixos.gpg ]]; then
+    check 'the HixOS repository comes first' hixos "$(pacman-conf --repo-list | head -n 1)"
+    check 'signatures of HixOS packages' 'PackageRequired PackageTrustedOnly' \
+        "$(pacman-conf --repo hixos SigLevel | grep '^Package' | sort | xargs)"
+    check 'the HixOS key is trusted' yes "$(yes_if grep -E '^pub:[fu]:' \
+        <(gpg --homedir /etc/pacman.d/gnupg --list-keys --with-colons "$(cut -d : -f 1 /usr/share/pacman/keyrings/hixos-trusted | head -n 1)"))"
+else
+    check 'no HixOS repository without a key' '' "$(pacman-conf --repo-list | grep -x hixos)"
+fi
 check 'terminal settings for the user' yes "$(yes_if test -s /home/tester/.config/fish/config.fish)"
 check 'nothing unsigned on /boot' '' "$(find /boot -iname '*.efi' -printf '%p ')"
 check 'firewall' 'active hixos' "$(systemctl is-active firewalld) $(firewall-cmd --get-default-zone)"

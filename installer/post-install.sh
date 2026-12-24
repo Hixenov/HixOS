@@ -70,8 +70,17 @@ chroot snapper --no-dbus -c root set-config \
     TIMELINE_CREATE=no NUMBER_CLEANUP=yes NUMBER_LIMIT=10 NUMBER_LIMIT_IMPORTANT=5 NUMBER_MIN_AGE=0
 chroot systemctl enable snapper-cleanup.timer limine-snapper-sync.service
 
-# The repository lives on the live medium, so the new system cannot use it
+step "Обновления HixOS"
+# The repository of the live medium is not there later, the public one takes its
+# place. It goes before [core]: the boot packages must be the tested ones.
 sed -i '/^\[hixos\]$/,/^$/d' "$target/etc/pacman.conf"
+if has usr/share/pacman/keyrings/hixos.gpg; then
+    chroot pacman-key --populate hixos
+    sed -i '/^\[core\]$/i [hixos]\nSigLevel = Required DatabaseOptional\nInclude = /etc/pacman.d/hixos-mirrorlist\n' \
+        "$target/etc/pacman.conf"
+else
+    echo "В этом образе нет ключа репозитория HixOS, наши пакеты сами обновляться не будут"
+fi
 
 step "Запись загрузчика на ESP"
 chroot hixos-boot-deploy --register

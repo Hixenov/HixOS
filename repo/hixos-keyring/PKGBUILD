@@ -1,0 +1,26 @@
+# Maintainer: Hixenov <205503302+Hixenov@users.noreply.github.com>
+# Works like archlinux-keyring: a new key or address comes as a normal update.
+
+pkgname='hixos-keyring'
+pkgver='1.0.0'
+pkgrel='1'
+pkgdesc='Public key and address of the HixOS package repository'
+url='https://github.com/Hixenov/HixOS'
+arch=('any')
+license=('GPL-2.0-or-later')
+depends=('pacman')
+backup=('etc/pacman.d/hixos-mirrorlist')
+install='hixos-keyring.install'
+source=('hixos-mirrorlist')
+sha256sums=('SKIP')
+
+package() {
+	install -Dm644 hixos-mirrorlist "${pkgdir}/etc/pacman.d/hixos-mirrorlist"
+	# hixos.gpg, hixos-trusted and hixos-revoked, see "Providing a keyring for
+	# import" in pacman-key(8). The key is made before the first publication.
+	# Until then hixos-install sets up no repository.
+	local file
+	for file in "${startdir}"/hixos.gpg "${startdir}"/hixos-{trusted,revoked}; do
+		[[ ! -e "${file}" ]] || install -Dm644 -t "${pkgdir}/usr/share/pacman/keyrings/" "${file}"
+	done
+}
