@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Boot shim -> Limine -> Linux in QEMU with Secure Boot on. Works on image files
-# only. Needs Arch Linux with: limine linux busybox sbsigntools virt-firmware
+# Boot shim -> Limine -> Linux in QEMU with Secure Boot on, also through the
+# system chooser: shim -> rEFInd -> Limine -> Linux. Works on image files only. Needs Arch Linux with: limine linux busybox sbsigntools virt-firmware
 # qemu-base edk2-ovmf mtools dosfstools gptfdisk openssl cpio socat
-# shim-signed-bin hixos-branding
+# shim-signed-bin refind-hixos hixos-branding
 set -euo pipefail
 
 repo=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
@@ -21,6 +21,7 @@ cd "$work"
 ovmf=/usr/share/edk2/x64
 shim=/usr/share/shim-signed
 limine=/usr/share/limine/BOOTX64.EFI
+pictures=/usr/share/hixos/boot-menu
 shim_guid=605dab50-e046-4300-abb6-3dd810dd8b23
 if [[ -r /dev/kvm && -w /dev/kvm ]]; then
     accel=(-accel kvm -cpu host) limit=90
@@ -37,6 +38,8 @@ done
 "$repo/repo/hixos-boot/hixos-sign-limine" "$limine" foreign.key foreign.crt foreign.efi
 sbsign --key mok.key --cert mok.crt --output no-sbat.efi "$limine"
 objdump -h good.efi
+sbsign --key mok.key --cert mok.crt --output chooser.efi /usr/share/refind-hixos/refind_x64.efi
+objdump -h chooser.efi | grep -F .sbat
 
 echo "== boot partition: kernel, initramfs, limine.conf"
 mkdir -p initramfs/{bin,dev,proc,sys}
@@ -75,6 +78,8 @@ truncate -s 400M boot.img
 mkfs.fat -F 32 -n BOOT boot.img >/dev/null
 mcopy -i boot.img vmlinuz initramfs.img limine.conf ::/
 
+chooser_conf() { sed "s/@WINDOWS@/0001/; s/@WINDOWS_STATE@//; $1" "$repo/repo/hixos-boot/refind.conf" >refind.conf; }
+chooser_conf ''
 make_disk() { # loader, disk
     rm -f esp.img "$2"
     truncate -s 100M esp.img
@@ -82,6 +87,11 @@ make_disk() { # loader, disk
     mmd -i esp.img ::/EFI ::/EFI/hixos
     mcopy -i esp.img "$shim/shimx64.efi" "$shim/mmx64.efi" ::/EFI/hixos/
     mcopy -i esp.img "$1" ::/EFI/hixos/grubx64.efi
+    # The same files that hixos-boot-deploy writes for the chooser
+    mmd -i esp.img ::/EFI/hixos/menu ::/EFI/hixos/menu/icons
+    mcopy -i esp.img "$shim/shimx64.efi" "$shim/mmx64.efi" refind.conf ::/EFI/hixos/menu/
+    mcopy -i esp.img chooser.efi ::/EFI/hixos/menu/grubx64.efi
+    mcopy -i esp.img "$pictures"/*.png ::/EFI/hixos/menu/icons/
     truncate -s 520M "$2"
     sgdisk -n 1:2048:+100M -t 1:ef00 -n 2:0:+400M -t 2:ea00 "$2" >/dev/null
     dd if=esp.img of="$2" bs=1M seek=1 conv=notrunc status=none
@@ -89,13 +99,13 @@ make_disk() { # loader, disk
 }
 
 failures=0
-run_case() { # name, loader, Microsoft db keys, expected: boot | refuse, log regex
-    local name=$1 loader=$2 db=$3 expected=$4 reason=$5 log="$logs/$1.log" result=timeout deadline
+run_case() { # name, loader, Microsoft db keys, expected: boot | refuse, log regex, [folder]
+    local name=$1 loader=$2 db=$3 expected=$4 reason=$5 folder=${6:-} log="$logs/$1.log" result=timeout deadline
     make_disk "$loader" disk.img
     virt-fw-vars --loglevel warning -i "$ovmf/OVMF_VARS.4m.fd" -o vars.fd \
         --enroll-microsoft --microsoft-db "$db" --secure-boot \
         --add-mok "$shim_guid" mok.crt --set-shim-verbose \
-        --append-boot-filepath '\EFI\hixos\shimx64.efi'
+        --append-boot-filepath "\\EFI\\hixos\\${folder}shimx64.efi"
     : >"$log"
     qemu-system-x86_64 -machine q35,smm=on "${accel[@]}" -m 2048 -smp 2 \
         -global driver=cfi.pflash01,property=secure,value=on \
@@ -162,14 +172,50 @@ theme_screenshot() {
     [[ -s "$logs/limine-menu.png" ]] || { echo "FAIL: no screenshot of the Limine menu" >&2; failures=$((failures + 1)); }
 }
 
+chooser_screenshots() {
+    local name
+    chooser_conf 's/^timeout .*/timeout 0/'
+    make_disk good.efi disk.img
+    virt-fw-vars --loglevel warning -i "$ovmf/OVMF_VARS.4m.fd" -o vars.fd \
+        --enroll-microsoft --secure-boot --add-mok "$shim_guid" mok.crt \
+        --append-boot-filepath '\EFI\hixos\menu\shimx64.efi'
+    rm -f monitor.sock
+    qemu-system-x86_64 -machine q35,smm=on "${accel[@]}" -m 2048 -smp 2 \
+        -global driver=cfi.pflash01,property=secure,value=on \
+        -drive "if=pflash,format=raw,unit=0,readonly=on,file=$ovmf/OVMF_CODE.secboot.4m.fd" \
+        -drive "if=pflash,format=raw,unit=1,file=vars.fd" \
+        -drive "if=virtio,format=raw,file=disk.img" \
+        -nic none -display none -vga std -serial null \
+        -monitor "unix:monitor.sock,server=on,wait=off" &
+    qemu_pid=$!
+    sleep 15
+    {
+        echo "screendump $logs/chooser-hixos.png -f png"; sleep 2
+        echo "sendkey right"; sleep 2
+        echo "screendump $logs/chooser-windows.png -f png"; sleep 2
+        echo "sendkey down"; sleep 2
+        echo "screendump $logs/chooser-tools.png -f png"; sleep 2
+    } | socat - UNIX-CONNECT:monitor.sock >/dev/null
+    kill "$qemu_pid"
+    wait "$qemu_pid" 2>/dev/null || true
+    qemu_pid=
+    for name in hixos windows tools; do
+        [[ -s "$logs/chooser-$name.png" ]] || { echo "FAIL: no screenshot chooser-$name" >&2; failures=$((failures + 1)); }
+    done
+}
+
 echo "== cases"
 run_case db-2011 good.efi uefi11 boot 'HIXOS-BOOTED SecureBoot=1 shim=yes'
 run_case db-2023 good.efi uefi23 boot 'HIXOS-BOOTED SecureBoot=1 shim=yes'
 run_case no-sbat no-sbat.efi all refuse 'No \.sbat section data'
 run_case foreign-key foreign.efi all refuse 'Binary is not authorized'
 
-echo "== menu theme"
+# Without a key press the chooser starts HixOS by itself
+run_case chooser good.efi all boot 'HIXOS-BOOTED SecureBoot=1 shim=yes' 'menu\'
+
+echo "== pictures"
 theme_screenshot
+chooser_screenshots
 
 (( failures == 0 )) || { echo "test-secure-boot: $failures case(s) failed" >&2; exit 1; }
 echo "test-secure-boot: all cases passed"

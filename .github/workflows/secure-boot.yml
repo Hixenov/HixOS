@@ -7,7 +7,9 @@ on:
       - .github/workflows/secure-boot.yml
       - branding/**
       - repo/hixos-boot/hixos-sign-limine
+      - repo/hixos-boot/refind.conf
       - repo/hixos-branding/**
+      - repo/refind-hixos/**
       - repo/shim-signed-bin/**
       - scripts/build-packages.sh
       - scripts/test-secure-boot.sh
@@ -38,15 +40,15 @@ jobs:
       - name: Install tools
         run: |
           pacman -Syu --noconfirm --needed base-devel busybox cpio dosfstools edk2-ovmf \
-            gptfdisk librsvg limine mtools openssl qemu-base sbsigntools socat virt-firmware
+            gnu-efi gptfdisk librsvg limine mtools openssl qemu-base sbsigntools socat virt-firmware
           # Only the kernel image is needed, so skip the initramfs tools
           pacman -Sdd --noconfirm linux
       - uses: actions/checkout@v7
       - name: Build and install our packages
         run: |
-          scripts/build-packages.sh /tmp/repo shim-signed-bin hixos-branding
+          scripts/build-packages.sh /tmp/repo shim-signed-bin refind-hixos hixos-branding
           pacman -U --noconfirm /tmp/repo/*.pkg.tar.zst
-          pacman -Q shim-signed-bin hixos-branding limine linux
+          pacman -Q shim-signed-bin refind-hixos hixos-branding limine linux
       - name: Boot with Secure Boot
         run: scripts/test-secure-boot.sh logs
       # A full artifact storage quota must not turn passed checks red
