@@ -49,12 +49,33 @@ jobs:
         run: |
           scripts/tests/check-modes-test.sh
           scripts/check-modes.sh
+      - name: Test the package repository scripts
+        run: scripts/tests/repo-test.sh
+      - name: Check that changed packages have a new version
+        run: |
+          url=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/repo/sources.txt
+          status=$(curl -sSL -o published.txt -w '%{http_code}' "$url")
+          case "$status" in
+            200) scripts/check-versions.sh published.txt ;;
+            404) echo "::notice::No packages are published yet" ;;
+            *) echo "GitHub answered $status" >&2; exit 1 ;;
+          esac
       - name: Check that every package exists
         run: |
           pacman --config profile/pacman.conf -Sy
           mapfile -t packages < <(scripts/list-packages.sh)
           pacman --config profile/pacman.conf -Si "${packages[@]}" >/dev/null
           echo "${#packages[@]} packages found"
+      # Ours come first in pacman.conf, so a common name would replace theirs
+      - name: Check that our packages have names of their own
+        run: |
+          for folder in repo/*/; do
+            name=$(basename "$folder")
+            if pacman --config profile/pacman.conf -Si "$name" >/dev/null 2>&1; then
+              echo "Arch has a package with this name too: $name" >&2
+              exit 1
+            fi
+          done
 
   build:
     runs-on: ubuntu-latest
