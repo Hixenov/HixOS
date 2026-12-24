@@ -259,10 +259,13 @@ if [[ "$scenario" == dualboot ]]; then
     guest "$(<"$here/programs-report.sh")" 2>"$smoke_dir/programs.log" | tee -a "$report"
     screenshot 22-tradingview-claude
     guest "pkill -x tradingview; ${user_prefix/hixos/tester} systemd-run --user --quiet --unit=test-steam steam"
-    verify 'Steam starts its window' yes "$(guest 'for i in {1..240}; do pgrep -f steamwebhelper >/dev/null && { echo yes; exit; }; sleep 1; done; echo no')"
-    sleep 25
+    # KWin lists the open windows to KRunner. A running process proves nothing:
+    # Steam works for a while before it shows anything.
+    steam_window="${user_prefix/hixos/tester} busctl --user call org.kde.KWin /WindowsRunner org.kde.krunner1 Match s Steam"
+    verify 'Steam shows its window' yes "$(guest "for i in {1..240}; do $steam_window 2>/dev/null | grep -i '\"[^\"]*steam' >/dev/null && { echo yes; exit; }; sleep 1; done; echo no")"
+    sleep 10
     screenshot 23-steam
-    guest 'journalctl --user-unit=test-steam --no-pager | tail -n 80' >"$smoke_dir/steam.log" 2>&1 || true
+    guest "journalctl -b _UID=1000 --no-pager | tail -n 150; $steam_window" >"$smoke_dir/steam.log" 2>&1 || true
     guest 'loginctl terminate-user tester; rm -f /etc/sudoers.d/99-test /etc/plasmalogin.conf.d/99-test.conf; systemctl restart plasmalogin' || true
 fi
 
