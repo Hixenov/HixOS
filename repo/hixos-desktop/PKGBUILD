@@ -3,7 +3,7 @@
 
 pkgname='hixos-desktop'
 pkgver='1.0.0'
-pkgrel='1'
+pkgrel='2'
 pkgdesc='HixOS desktop: Plasma, applications, sound, graphics and fonts'
 url='https://github.com/Hixenov/HixOS'
 arch=('any')
@@ -14,6 +14,7 @@ depends=(
 	networkmanager
 	# HixOS packages, built from repo/
 	hixos-branding
+	hixos-gpu
 	hixos-settings
 	hixos-terminal
 	# Plasma
@@ -47,7 +48,7 @@ depends=(
 	pipewire-jack
 	pipewire-pulse
 	wireplumber
-	# Graphics (open drivers, NVIDIA comes in phase 4)
+	# Graphics (open drivers, hixos-gpu names the packages for NVIDIA)
 	mesa
 	vulkan-intel
 	vulkan-nouveau

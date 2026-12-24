@@ -1,0 +1,73 @@
+#!/usr/bin/env bash
+# Find the video cards of this computer and name the packages they need.
+# Mesa and the 64-bit Vulkan drivers of AMD, Intel and nouveau are part of
+# hixos-desktop, so they are not listed here.
+set -euo pipefail
+
+pci=${HIXOS_PCI_DIR:-/sys/bus/pci/devices}
+chassis=${HIXOS_CHASSIS:-$(cat /sys/class/dmi/id/chassis_type 2>/dev/null || true)}
+
+usage() {
+    cat >&2 <<'USAGE'
+usage: hixos-gpu [show]            the cards, for people
+       hixos-gpu packages [--games]  packages to install, --games adds 32-bit ones
+       hixos-gpu only-nvidia       succeeds if one NVIDIA card with the new
+                                   driver does everything
+USAGE
+    exit 2
+}
+
+amd=no intel=no nvidia=no nouveau=no other=no
+cards=()
+for device in "$pci"/*; do
+    [[ -r "$device/class" && "$(<"$device/class")" == 0x03* ]] || continue
+    vendor=$(<"$device/vendor") id=$(<"$device/device")
+    case "$vendor" in
+        0x1002) amd=yes; name='AMD, драйвер Mesa' ;;
+        0x8086) intel=yes; name='Intel, драйвер Mesa' ;;
+        0x10de)
+            # nvidia-open supports Turing and newer. In the list of NVIDIA
+            # (README of open-gpu-kernel-modules) they start at 1e02, and all
+            # older cards have lower numbers.
+            if (( id >= 0x1e00 )); then
+                nvidia=yes; name='NVIDIA, драйвер nvidia-open'
+            else
+                nouveau=yes; name='NVIDIA до RTX 20 и GTX 16, драйвер nouveau'
+            fi
+            ;;
+        *) other=yes; name='другая, обычный драйвер ядра' ;;
+    esac
+    cards+=("$name (${vendor#0x}:${id#0x})")
+done
+
+case "${1:-show}" in
+    show)
+        (( $# <= 1 )) || usage
+        if (( ${#cards[@]} == 0 )); then echo 'видеокарта не найдена'; else printf '%s\n' "${cards[@]}"; fi
+        ;;
+    packages)
+        [[ $# == 1 || ( $# == 2 && "$2" == --games ) ]] || usage
+        [[ $nvidia == no ]] || printf '%s\n' nvidia-open nvidia-open-lts nvidia-utils
+        [[ $intel == no ]] || echo intel-media-driver
+        # Laptops with two cards: Plasma starts games on the fast one. A desktop
+        # uses the card with the monitor anyway.
+        if [[ $nvidia == yes && ( $amd == yes || $intel == yes ) ]]; then
+            echo nvidia-prime
+            case "$chassis" in 8 | 9 | 10 | 14 | 31 | 32) echo switcheroo-control ;; esac
+        fi
+        if [[ "${2:-}" == --games ]]; then
+            # Named one by one: pacman would pick lib32-nvidia-utils for any card
+            echo lib32-mesa
+            [[ $nvidia == no ]] || echo lib32-nvidia-utils
+            [[ $amd == no ]] || echo lib32-vulkan-radeon
+            [[ $intel == no ]] || echo lib32-vulkan-intel
+            [[ $nouveau == no ]] || echo lib32-vulkan-nouveau
+            if [[ $nvidia$amd$intel$nouveau == nononono ]]; then echo lib32-vulkan-swrast; fi
+        fi
+        ;;
+    only-nvidia)
+        (( $# == 1 )) || usage
+        [[ $nvidia == yes && $amd$intel$nouveau$other == nononono ]]
+        ;;
+    *) usage ;;
+esac

@@ -1,0 +1,16 @@
+# Maintainer: Hixenov <205503302+Hixenov@users.noreply.github.com>
+
+pkgname='hixos-gpu'
+pkgver='1.0.0'
+pkgrel='1'
+pkgdesc='Finds the video cards and names the driver packages for them'
+url='https://github.com/Hixenov/HixOS'
+arch=('any')
+license=('GPL-2.0-or-later')
+depends=('bash')
+source=('hixos-gpu')
+sha256sums=('SKIP')
+
+package() {
+	install -Dm755 -t "${pkgdir}/usr/bin/" hixos-gpu
+}
