@@ -4,8 +4,8 @@
 
 pkgname='hixos-branding'
 pkgver='1.0.0'
-pkgrel='2'
-pkgdesc='HixOS logo, wallpaper, Plasma global theme, Limine theme and os-release'
+pkgrel='3'
+pkgdesc='HixOS logo, wallpaper, Plasma global theme, boot menu pictures and os-release'
 url='https://github.com/Hixenov/HixOS'
 arch=('any')
 license=('GPL-2.0-or-later' 'CC-BY-SA-4.0')
@@ -19,6 +19,12 @@ build() {
 	done
 	# The boot menu is in the middle of the screen, so the logo sits below it
 	rsvg-convert -w 1920 -h 1080 -o boot.png "${startdir}/../../branding/wallpaper-boot.svg"
+	# Pictures of the system chooser, each at the size written in the SVG
+	mkdir -p menu
+	local svg
+	for svg in "${startdir}"/../../branding/boot-menu/*.svg; do
+		rsvg-convert -o "menu/$(basename "${svg}" .svg).png" "${svg}"
+	done
 }
 
 package() {
@@ -41,4 +47,5 @@ package() {
 
 	install -Dm644 "${src}/limine/theme.conf" "${pkgdir}/usr/share/hixos/limine/theme.conf"
 	install -Dm644 boot.png "${pkgdir}/usr/share/hixos/limine/hixos-wallpaper.png"
+	install -Dm644 -t "${pkgdir}/usr/share/hixos/boot-menu/" menu/*.png
 }
