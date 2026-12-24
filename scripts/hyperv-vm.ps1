@@ -22,7 +22,9 @@ param(
     [ValidateRange(3, 16)] [int] $MemoryGB = 4,
     [switch] $DownloadOnly,
     # After the installation: take the ISO out, so the disk starts
-    [switch] $Eject
+    [switch] $Eject,
+    # Set by the script itself when it asks for administrator rights
+    [switch] $Elevated
 )
 $ErrorActionPreference = 'Stop'
 $name = 'HixOS'
@@ -32,7 +34,8 @@ $tagFile = Join-Path $Folder 'tag.txt'
 
 function Test-Admin {
     $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
-    ([Security.Principal.WindowsPrincipal] $identity).IsInRole('Administrators')
+    # Not by name: on a Russian Windows the group is called differently
+    ([Security.Principal.WindowsPrincipal] $identity).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
 }
 function Get-VerifiedIso {
     $list = Get-ChildItem -LiteralPath $Folder -Filter '*.iso.sha256' -ErrorAction Ignore |
@@ -75,7 +78,9 @@ if (-not $Eject) {
     if ($DownloadOnly) { return }
 }
 if (-not (Test-Admin)) {
-    $arguments = '-NoExit', '-ExecutionPolicy', 'Bypass', '-File', "`"$PSCommandPath`"", '-Folder', "`"$Folder`"", '-MemoryGB', $MemoryGB
+    # Never ask twice, otherwise a mistake here opens windows without end
+    if ($Elevated) { throw 'Windows не дала права администратора' }
+    $arguments = '-NoExit', '-ExecutionPolicy', 'Bypass', '-File', "`"$PSCommandPath`"", '-Folder', "`"$Folder`"", '-MemoryGB', $MemoryGB, '-Elevated'
     if ($Eject) { $arguments += '-Eject' }
     Start-Process pwsh -Verb RunAs -ArgumentList $arguments
     return
