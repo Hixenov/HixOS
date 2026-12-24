@@ -2,25 +2,33 @@
 
 pkgname='hixos-boot'
 pkgver='1.0.0'
-pkgrel='1'
-pkgdesc='HixOS boot chain: shim, signed Limine, snapshot entries'
+pkgrel='2'
+pkgdesc='HixOS boot chain: system chooser, shim, signed Limine, snapshot entries'
 url='https://github.com/Hixenov/HixOS'
 arch=('any')
 license=('GPL-2.0-or-later')
 depends=(
-	'bash' 'binutils' 'btrfs-progs' 'efibootmgr' 'inotify-tools' 'limine'
+	'bash' 'binutils' 'btrfs-progs' 'efibootmgr' 'hixos-branding' 'inotify-tools' 'kdialog' 'limine'
 	'limine-mkinitcpio-hook' 'limine-snapper-sync' 'mkinitcpio' 'mokutil' 'openssl'
+	'polkit' 'refind-hixos'
 	'sbsigntools' 'shim-signed-bin' 'snap-pac' 'snapper' 'util-linux'
 )
 backup=('etc/default/limine' 'etc/mkinitcpio.conf.d/hixos.conf')
-source=('hixos-boot-deploy' 'hixos-secureboot' 'hixos-sign-limine'
+source=('hixos-boot-deploy' 'hixos-secureboot' 'hixos-sign-limine' 'hixos-windows'
+	'hixos-windows.desktop' 'org.hixos.windows.policy' 'hixos-boot-menu.service' 'refind.conf'
 	'85-hixos-boot-deploy.hook' 'limine.default' 'mkinitcpio.conf')
-sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
 
 package() {
-	install -Dm755 -t "${pkgdir}/usr/bin/" hixos-boot-deploy hixos-secureboot hixos-sign-limine
+	install -Dm755 -t "${pkgdir}/usr/bin/" hixos-boot-deploy hixos-secureboot hixos-sign-limine hixos-windows
 	install -Dm644 -t "${pkgdir}/usr/share/libalpm/hooks/" 85-hixos-boot-deploy.hook
 	install -Dm644 limine.default "${pkgdir}/etc/default/limine"
+	install -Dm644 refind.conf "${pkgdir}/usr/share/hixos/boot-menu/refind.conf"
+	install -Dm644 hixos-windows.desktop "${pkgdir}/usr/share/applications/hixos-windows.desktop"
+	install -Dm644 -t "${pkgdir}/usr/share/polkit-1/actions/" org.hixos.windows.policy
+	install -Dm644 -t "${pkgdir}/usr/lib/systemd/system/" hixos-boot-menu.service
+	install -dm755 "${pkgdir}/usr/lib/systemd/system/multi-user.target.wants"
+	ln -s ../hixos-boot-menu.service "${pkgdir}/usr/lib/systemd/system/multi-user.target.wants/"
 	install -Dm644 mkinitcpio.conf "${pkgdir}/etc/mkinitcpio.conf.d/hixos.conf"
 
 	# limine-mkinitcpio-hook would deploy an unsigned Limine on its own

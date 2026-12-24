@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# Restart into Windows once. The normal boot order stays as it is.
+set -euo pipefail
+
+if [[ "${1:-}" == --now ]]; then
+    # Runs as root through polkit. It takes no other input on purpose.
+    (( EUID == 0 )) || { echo "hixos-windows: run as root" >&2; exit 1; }
+    number=$(efibootmgr | sed -nE 's/^Boot([0-9A-Fa-f]{4})\*? Windows Boot Manager(\t.*)?$/\1/p' | head -n 1)
+    [[ -n "$number" ]] || { echo "hixos-windows: в прошивке нет записи Windows" >&2; exit 3; }
+    efibootmgr --quiet --bootnext "$number"
+    systemctl reboot
+    exit
+fi
+(( $# == 0 )) || { echo "usage: ${0##*/}" >&2; exit 2; }
+
+kdialog --title HixOS --icon hixos-logo --warningcontinuecancel \
+    'Перезагрузить компьютер в Windows? Сохрани открытые файлы.' \
+    --continue-label 'Перезагрузить' || exit 0
+status=0
+error=$(pkexec /usr/bin/hixos-windows --now 2>&1) || status=$?
+# 126: the user closed the password window
+(( status == 0 || status == 126 )) || kdialog --title HixOS --error "Не получилось: $error"

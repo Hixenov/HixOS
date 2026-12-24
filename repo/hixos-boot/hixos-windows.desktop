@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Restart into Windows
+Name[ru]=Перезагрузить в Windows
+Comment=Start Windows once, the boot order stays the same
+Comment[ru]=Один раз запустить Windows, порядок загрузки не меняется
+Icon=system-reboot
+Exec=hixos-windows
+Categories=System;
+Keywords=windows;reboot;dualboot;виндовс;перезагрузка;

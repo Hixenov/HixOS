@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Put shim and the signed Limine on the EFI system partition (ESP).
+# Put shim, the signed Limine and the system chooser on the EFI system
+# partition (ESP).
 #
 # This is the only HixOS program that writes to the ESP, which usually belongs
 # to Windows. It writes to EFI/hixos only, and to EFI/BOOT only on an ESP that
@@ -11,8 +12,9 @@ config=/etc/hixos/boot.conf
 keys=/etc/hixos/secureboot
 shim=/usr/share/shim-signed
 limine=/usr/share/limine/BOOTX64.EFI
-label=HixOS
-loader='\EFI\hixos\shimx64.efi'
+refind=/usr/share/refind-hixos/refind_x64.efi
+pictures=/usr/share/hixos/boot-menu
+state=/var/lib/hixos
 
 die() { echo "hixos-boot-deploy: $*" >&2; exit 1; }
 usage() {
@@ -21,24 +23,39 @@ usage: hixos-boot-deploy             update the loader files on the ESP
        hixos-boot-deploy --register  the same, and add the HixOS boot entry
                                      if the firmware has lost it
        hixos-boot-deploy --hook      for pacman: do nothing before installation
+       hixos-boot-deploy --refresh   at every start: update the chooser only if
+                                     the boot entry of Windows has a new number
 USAGE
     exit 2
 }
 
-register=no
+register=no refresh=no
 case "${1:-}" in
     '') ;;
     --register | --repair) register=yes ;;
     --hook) [[ -e "$config" ]] || exit 0 ;;
+    --refresh) refresh=yes ;;
     *) usage ;;
 esac
 (( EUID == 0 )) || die "run as root"
 [[ -r "$config" ]] || die "$config is missing, this system was not set up by hixos-install"
 
-ESP_PARTUUID='' FALLBACK=no
+# MENU=yes adds the graphical chooser between HixOS and Windows (rEFInd)
+ESP_PARTUUID='' FALLBACK=no MENU=no
 # shellcheck source=/dev/null
 source "$config"
 [[ "$ESP_PARTUUID" =~ ^[0-9a-fA-F-]{36}$ ]] || die "bad ESP_PARTUUID in $config"
+
+# The chooser starts Windows by the number of its boot entry, through a restart,
+# so nothing of ours runs before Windows. The firmware or Windows may change it.
+windows=
+if [[ "$MENU" == yes ]]; then
+    windows=$(efibootmgr | sed -nE 's/^Boot([0-9A-Fa-f]{4})\*? Windows Boot Manager(\t.*)?$/\1/p' | head -n 1)
+fi
+if [[ "$refresh" == yes ]]; then
+    [[ "$MENU" == yes && "$windows" != "$(cat -- "$state/menu-windows" 2>/dev/null)" ]] || exit 0
+fi
+
 device=$(blkid -t "PARTUUID=$ESP_PARTUUID" -o device | head -n 1)
 [[ -b "$device" ]] || die "no partition with PARTUUID $ESP_PARTUUID, is the disk connected?"
 [[ "$(lsblk -dnro PARTTYPE "$device")" == c12a7328-f81f-11d2-ba4b-00a0c93ec93b ]] ||
@@ -67,7 +84,7 @@ mkdir "$tmp/files" "$tmp/esp"
 
 # A signature differs every time, so keep the signed file: an unchanged Limine
 # then means no write to the ESP at all
-cache=/var/lib/hixos/limine
+cache=$state/limine
 source_id=$(cat -- "$limine" "$keys/mok.crt" "$(command -v hixos-sign-limine)" | sha256sum | cut -d ' ' -f 1)
 if [[ "$(cat -- "$cache/source-id" 2>/dev/null)" != "$source_id" || ! -s "$cache/grubx64.efi" ]]; then
     mkdir -p -- "$cache"
@@ -78,6 +95,26 @@ fi
 sbverify --cert "$keys/mok.crt" "$cache/grubx64.efi" >/dev/null || die "the signed Limine does not verify"
 cp -- "$cache/grubx64.efi" "$tmp/files/"
 cp -- "$shim/shimx64.efi" "$shim/mmx64.efi" "$tmp/files/"
+
+if [[ "$MENU" == yes ]]; then
+    # refind-hixos has its own .sbat section, so a signature is enough
+    cache=$state/refind
+    source_id=$(cat -- "$refind" "$keys/mok.crt" | sha256sum | cut -d ' ' -f 1)
+    if [[ "$(cat -- "$cache/source-id" 2>/dev/null)" != "$source_id" || ! -s "$cache/grubx64.efi" ]]; then
+        mkdir -p -- "$cache"
+        rm -f -- "$cache/source-id"
+        [[ "$(objdump -h -- "$refind")" == *' .sbat '* ]] || die "$refind has no .sbat section"
+        sbsign --key "$keys/mok.key" --cert "$keys/mok.crt" --output "$cache/grubx64.efi" "$refind"
+        echo "$source_id" >"$cache/source-id"
+    fi
+    sbverify --cert "$keys/mok.crt" "$cache/grubx64.efi" >/dev/null || die "the signed rEFInd does not verify"
+    mkdir -p "$tmp/files/menu/icons"
+    cp -- "$cache/grubx64.efi" "$tmp/files/shimx64.efi" "$tmp/files/mmx64.efi" "$tmp/files/menu/"
+    cp -- "$pictures"/*.png "$tmp/files/menu/icons/"
+    sed "s/@WINDOWS@/${windows:-0}/; s/@WINDOWS_STATE@/$([[ -n "$windows" ]] || echo disabled)/" \
+        "$pictures/refind.conf" >"$tmp/files/menu/refind.conf"
+    [[ -n "$windows" ]] || echo "hixos-boot-deploy: no boot entry of Windows, the chooser shows only HixOS" >&2
+fi
 
 mount -t vfat -o umask=0077 "$device" "$tmp/esp"
 esp=$tmp/esp
@@ -93,6 +130,7 @@ targets=("$esp/EFI/hixos")
 # New copies sit next to the old ones for a moment, so count them in full
 need=$(du -cb -- "$tmp"/files/*.efi | tail -n 1 | cut -f 1)
 need=$((need * ${#targets[@]} + 1048576))
+[[ "$MENU" != yes ]] || need=$((need + $(du -sb -- "$tmp/files/menu" | cut -f 1)))
 free=$(df --output=avail -B1 "$esp" | tail -n 1)
 (( free > need )) || die "not enough space on the ESP: need $((need / 1024)) KiB, free $((free / 1024)) KiB"
 
@@ -111,17 +149,30 @@ for target in "${targets[@]}"; do
 done
 put "$tmp/files/shimx64.efi" "$esp/EFI/hixos/shimx64.efi"
 [[ "$FALLBACK" != yes ]] || put "$tmp/files/shimx64.efi" "$esp/EFI/BOOT/BOOTX64.EFI"
+if [[ "$MENU" == yes ]]; then
+    # shim last: it is what the boot entry points to
+    mkdir -p -- "$esp/EFI/hixos/menu/icons"
+    while IFS= read -r file; do
+        put "$tmp/files/menu/$file" "$esp/EFI/hixos/menu/$file"
+    done < <(cd "$tmp/files/menu" && find . -type f ! -name shimx64.efi -printf '%P\n' | sort; echo shimx64.efi)
+    echo "$windows" >"$state/menu-windows"
+fi
 sync -f "$esp"
 
-if [[ "$register" == yes ]]; then
-    entries=$(efibootmgr)
-    if grep -iF -- "$ESP_PARTUUID" <<<"$entries" | grep -iF -- 'hixos' | grep -iF -- 'shimx64.efi' >/dev/null; then
-        echo "hixos-boot-deploy: the boot entry exists"
-    else
-        disk=/dev/$(lsblk -dnro PKNAME "$device")
-        part=$(cat "/sys/class/block/${device##*/}/partition")
-        efibootmgr --quiet --create --disk "$disk" --part "$part" --label "$label" --loader "$loader" --unicode
-        echo "hixos-boot-deploy: added the boot entry $label"
+register_entry() { # label, loader. A new entry becomes the first one
+    local disk part
+    if grep -iF -- "$ESP_PARTUUID" <<<"$(efibootmgr)" | grep -iF -- "$2" >/dev/null; then
+        echo "hixos-boot-deploy: the boot entry $1 exists"
+        return
     fi
+    disk=/dev/$(lsblk -dnro PKNAME "$device")
+    part=$(cat "/sys/class/block/${device##*/}/partition")
+    efibootmgr --quiet --create --disk "$disk" --part "$part" --label "$1" --loader "$2" --unicode
+    echo "hixos-boot-deploy: added the boot entry $1"
+}
+if [[ "$register" == yes ]]; then
+    register_entry HixOS '\EFI\hixos\shimx64.efi'
+    # A separate entry, so HixOS still starts if the chooser ever fails
+    [[ "$MENU" != yes ]] || register_entry 'HixOS Boot Menu' '\EFI\hixos\menu\shimx64.efi'
 fi
 echo "hixos-boot-deploy: done"

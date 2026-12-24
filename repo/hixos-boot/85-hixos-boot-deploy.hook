@@ -5,6 +5,8 @@ Type = Package
 Target = limine
 Target = shim-signed-bin
 Target = hixos-boot
+Target = hixos-branding
+Target = refind-hixos
 
 [Action]
 Description = Updating the HixOS boot loader on the ESP...

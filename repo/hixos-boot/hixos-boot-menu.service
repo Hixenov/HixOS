@@ -1,0 +1,8 @@
+[Unit]
+Description=Keep the Windows entry of the HixOS boot menu up to date
+ConditionPathExists=/etc/hixos/boot.conf
+ConditionPathExists=/sys/firmware/efi/efivars
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/hixos-boot-deploy --refresh
