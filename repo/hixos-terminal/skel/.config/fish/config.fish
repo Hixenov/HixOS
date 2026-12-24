@@ -2,7 +2,11 @@
 status is-interactive; or return
 
 # ---------- PATH: Claude Code and cargo-installed tools ----------
-fish_add_path --global $HOME/.local/bin $HOME/.cargo/bin
+# Not fish_add_path: it skips folders that do not exist yet, so a program would
+# not be found in the terminal that has just installed it
+for dir in $HOME/.cargo/bin $HOME/.local/bin
+    contains -- $dir $PATH; or set --global --export --prepend PATH $dir
+end
 
 # ---------- Tokyo Night colors ----------
 set -g fish_color_normal c0caf5

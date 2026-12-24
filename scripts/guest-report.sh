@@ -54,6 +54,11 @@ check 'terminal font' yes "$([[ -n "$fonts" ]] && echo yes || echo no)"
 account=$(getent passwd hixos)
 check 'login shell is not Fish' yes "$([[ "$account" != */fish ]] && echo yes || echo no)"
 
+# The folder does not exist yet, Claude Code creates it
+# shellcheck disable=SC2016
+check 'programs from the home folder are found at once' yes \
+    "$(as_user fish --interactive --command 'contains -- $HOME/.local/bin $PATH; and echo yes; or echo no' 2>/dev/null)"
+
 # The default of archiso is 256 MiB, too little to try out a program
 check 'more than 1 GiB for new files' yes "$( (( $(df --output=size -B1M /run/archiso/cowspace | tail -n 1) > 1024 )) && echo yes || echo no)"
 

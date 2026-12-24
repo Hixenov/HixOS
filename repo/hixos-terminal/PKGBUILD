@@ -3,7 +3,7 @@
 
 pkgname='hixos-terminal'
 pkgver='1.0.0'
-pkgrel='3'
+pkgrel='4'
 pkgdesc='HixOS terminal look: Ghostty, Fish, Starship and fastfetch in Tokyo Night colors'
 url='https://github.com/Hixenov/HixOS'
 arch=('any')
