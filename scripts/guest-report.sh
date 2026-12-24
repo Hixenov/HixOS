@@ -51,6 +51,9 @@ check 'Starship config' '' "$(as_user env HOME=/home/hixos TERM=xterm-256color s
 check 'fastfetch config' '' "$(as_user env HOME=/home/hixos fastfetch 2>&1 >/dev/null)"
 fonts=$(fc-list ':family=MesloLGM Nerd Font' family)
 check 'terminal font' yes "$([[ -n "$fonts" ]] && echo yes || echo no)"
+# U+FF71, the matrix of Cybercenter is drawn with half-width katakana
+fonts=$(fc-list ':charset=ff71' family)
+check 'katakana font' yes "$([[ -n "$fonts" ]] && echo yes || echo no)"
 account=$(getent passwd hixos)
 check 'login shell is not Fish' yes "$([[ "$account" != */fish ]] && echo yes || echo no)"
 
@@ -59,7 +62,7 @@ check 'login shell is not Fish' yes "$([[ "$account" != */fish ]] && echo yes ||
 check 'programs from the home folder are found at once' yes \
     "$(as_user env HOME=/home/hixos fish --interactive --command 'contains -- $HOME/.local/bin $PATH; and echo yes; or echo no' 2>/dev/null)"
 
-check 'assistants in the menu' '' "$(cd /usr/share/applications && ls hixos-chatgpt.desktop hixos-claude.desktop hixos-claude-code.desktop 2>&1 >/dev/null)"
+check 'assistants in the menu' '' "$(cd /usr/share/applications && ls chrome-{chatgpt.com,claude.ai}__-Default.desktop hixos-claude-code.desktop 2>&1 >/dev/null)"
 check 'links open in Firefox' firefox.desktop "$(as_user env HOME=/home/hixos XDG_CURRENT_DESKTOP=KDE gio mime x-scheme-handler/https | sed -n '1s/.*: //p')"
 
 # The default of archiso is 256 MiB, too little to try out a program

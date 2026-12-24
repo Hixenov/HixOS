@@ -11,8 +11,10 @@ arch=('any')
 license=('GPL-2.0-or-later')
 # Firefox on Linux cannot open a site as an application
 depends=('bash' 'chromium' 'curl')
+# Plasma finds the icon of a window by the name of its menu entry, and Chromium
+# calls these windows chrome-<site>__-Default
 source=('claude'
-	'hixos-chatgpt.desktop' 'hixos-claude.desktop' 'hixos-claude-code.desktop'
+	'chrome-chatgpt.com__-Default.desktop' 'chrome-claude.ai__-Default.desktop' 'hixos-claude-code.desktop'
 	'hixos-chatgpt.svg' 'hixos-claude.svg' 'hixos-claude-code.svg')
 sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
 
