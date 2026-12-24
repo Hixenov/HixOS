@@ -57,7 +57,10 @@ check 'login shell is not Fish' yes "$([[ "$account" != */fish ]] && echo yes ||
 # The folder does not exist yet, Claude Code creates it
 # shellcheck disable=SC2016
 check 'programs from the home folder are found at once' yes \
-    "$(as_user fish --interactive --command 'contains -- $HOME/.local/bin $PATH; and echo yes; or echo no' 2>/dev/null)"
+    "$(as_user env HOME=/home/hixos fish --interactive --command 'contains -- $HOME/.local/bin $PATH; and echo yes; or echo no' 2>/dev/null)"
+
+check 'assistants in the menu' '' "$(cd /usr/share/applications && ls hixos-chatgpt.desktop hixos-claude.desktop hixos-claude-code.desktop 2>&1 >/dev/null)"
+check 'links open in Firefox' firefox.desktop "$(as_user env HOME=/home/hixos XDG_CURRENT_DESKTOP=KDE gio mime x-scheme-handler/https | sed -n '1s/.*: //p')"
 
 # The default of archiso is 256 MiB, too little to try out a program
 check 'more than 1 GiB for new files' yes "$( (( $(df --output=size -B1M /run/archiso/cowspace | tail -n 1) > 1024 )) && echo yes || echo no)"

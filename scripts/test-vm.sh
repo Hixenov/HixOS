@@ -144,6 +144,25 @@ if [[ "${SMOKE_TYPING:-0}" == 1 ]]; then
     screenshot 06-claude-split
     verify 'Ctrl+Alt+C opens Claude in the same folder' /usr "$(guest 'cat /home/hixos/claude-folder' 2>/dev/null || true)"
     verify 'two shells in the terminal' 2 "$(guest 'pgrep -xc fish' 2>/dev/null || true)"
+
+    # The real Claude Code: the first start installs it, no account needed
+    guest 'pkill -x ghostty; rm /home/hixos/.local/bin/claude' || true
+    guest "$user_prefix HOME=/home/hixos claude --version" >"$smoke_dir/claude.log" 2>&1 || true
+    verify 'claude installs itself on the first start' yes "$(tail -n 1 "$smoke_dir/claude.log" | grep -q '(Claude Code)' && echo yes || echo no)"
+    # The windows of the web apps, their content needs a look at the pictures
+    for app in chatgpt claude; do
+        guest "$user_prefix HOME=/home/hixos systemd-run --user --quiet --collect --unit=test-$app \$(sed -n 's/^Exec=//p' /usr/share/applications/hixos-$app.desktop)" || true
+        sleep 20
+        screenshot "08-$app"
+        verify "$app stays open" active "$(guest "$user_prefix systemctl --user is-active test-$app" || true)"
+        guest "$user_prefix systemctl --user stop test-$app" || true
+    done
+    # The search of the menu shows our icons
+    keys meta_l
+    sleep 3
+    type_text 'claude'
+    sleep 3
+    screenshot 09-menu
 fi
 
 if grep -q '^FAIL' "$report"; then
