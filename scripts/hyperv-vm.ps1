@@ -56,14 +56,38 @@ function Get-VerifiedIso {
     $iso = Join-Path $isoFolder (Split-Path $file -Leaf)
     if ((Test-Path -LiteralPath $iso) -and (Get-FileHash -LiteralPath $iso -Algorithm SHA256).Hash -eq $hash) { $iso }
 }
+function Save-Asset([string] $Url, [long] $Size, [string] $Path) {
+    # gh starts from zero after a broken connection, curl goes on
+    foreach ($attempt in 1..50) {
+        $have = if (Test-Path -LiteralPath $Path) { (Get-Item -LiteralPath $Path).Length } else { 0 }
+        if ($have -eq $Size) { return }
+        if ($have -gt $Size) { Remove-Item -LiteralPath $Path }
+        if ($attempt -gt 1) {
+            Write-Host ('Связь оборвалась, продолжаю с {0:N0} МБ' -f ($have / 1MB))
+            Start-Sleep 3
+        }
+        # The token goes through stdin, so it is not in the list of processes.
+        # curl does not pass it on to the storage server after the redirect
+        "header = `"Authorization: Bearer $(gh auth token)`"" | curl.exe --config - --fail --location `
+            --silent --show-error --connect-timeout 30 --speed-limit 1000 --speed-time 60 `
+            --header 'Accept: application/octet-stream' --continue-at - --output $Path $Url
+    }
+    throw "Не скачалось: $(Split-Path $Path -Leaf)"
+}
 function Get-Iso {
     if (-not $Tag) { throw 'Укажи -Tag, например vm-test-123' }
     $free = (Get-PSDrive (Split-Path $Folder -Qualifier).TrimEnd(':')).Free
     if ($free -lt 25GB) { throw ('Нужно 25 ГБ свободного места, есть {0:N0}' -f ($free / 1GB)) }
     New-Item -ItemType Directory -Force $isoFolder | Out-Null
-    Write-Host 'Скачиваю ISO, 2,5 ГБ'
-    gh release download $Tag --repo Hixenov/HixOS --dir $isoFolder --clobber
-    if ($LASTEXITCODE) { throw 'Не скачалось' }
+    Write-Host 'Скачиваю ISO, около 3 ГБ'
+    # Drafts are not found by tag, only in the list
+    $assets = gh api repos/Hixenov/HixOS/releases --jq '.[] | .tag_name as $t | .assets[] | [$t, .url, .size, .name] | @tsv' |
+        Where-Object { $_.StartsWith("$Tag`t") }
+    if ($LASTEXITCODE -or -not $assets) { throw "Выпуск $Tag не найден" }
+    foreach ($asset in $assets) {
+        $null, $url, $size, $file = $asset -split "`t"
+        Save-Asset $url ([long] $size) (Join-Path $isoFolder (Split-Path $file -Leaf))
+    }
     $parts = Get-ChildItem -LiteralPath $isoFolder -Filter '*.iso.part*' | Sort-Object Name
     if (-not $parts) { throw 'В выпуске нет частей ISO' }
     $target = $parts[0].FullName -replace '\.part\d+$'
@@ -75,8 +99,9 @@ function Get-Iso {
         }
     } finally { $out.Dispose() }
     $iso = Get-VerifiedIso
-    if (-not $iso) { throw 'Контрольная сумма ISO не совпала, запусти ещё раз' }
+    # Also after a mismatch, otherwise the next start takes the same bad parts
     $parts | Remove-Item
+    if (-not $iso) { throw 'Контрольная сумма ISO не совпала, запусти ещё раз' }
     Set-Content -LiteralPath $tagFile $Tag
     Write-Host "Контрольная сумма совпала: $iso"
     $iso
