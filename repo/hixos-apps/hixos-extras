@@ -26,16 +26,6 @@ protonup() {
     ok "Установить?" || return 0
     flatpak install --system --noninteractive flathub net.davidotek.pupgui2
 }
-claude() {
-    local script
-    echo "Claude Code, официальный установщик https://claude.ai/install.sh"
-    ok "Скачать и запустить?" || return 0
-    script=$(mktemp)
-    # Whole file first: a broken download must not run halfway
-    curl -fsSL --proto '=https' -o "$script" https://claude.ai/install.sh
-    bash "$script"
-    rm -f -- "$script"
-}
 rust() {
     echo "Rust: стабильный набор инструментов через rustup."
     ok "Установить?" || return 0
@@ -43,12 +33,12 @@ rust() {
 }
 
 if (( $# == 0 )); then
-    set -- tradingview protonup claude rust
+    set -- tradingview protonup rust
     trap 'read -r -p "Нажми Enter, чтобы закрыть окно." _ || true' EXIT
 fi
 for name in "$@"; do
     case "$name" in
-        tradingview | protonup | claude | rust) echo; "$name" ;;
-        *) echo "usage: hixos-extras [tradingview] [protonup] [claude] [rust]" >&2; exit 2 ;;
+        tradingview | protonup | rust) echo; "$name" ;;
+        *) echo "usage: hixos-extras [tradingview] [protonup] [rust]" >&2; exit 2 ;;
     esac
 done

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=ChatGPT
+Comment=Assistant of OpenAI
+Comment[ru]=Помощник OpenAI
+Icon=hixos-chatgpt
+Exec=chromium --app=https://chatgpt.com
+StartupWMClass=chrome-chatgpt.com__-Default
+Categories=Network;

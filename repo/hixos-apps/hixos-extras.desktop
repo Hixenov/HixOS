@@ -2,7 +2,7 @@
 Type=Application
 Name=HixOS Extras
 Name[ru]=Дополнения HixOS
-Comment=TradingView, ProtonUp-Qt, Claude Code, Rust
+Comment=TradingView, ProtonUp-Qt, Rust
 Icon=hixos-logo
 Exec=hixos-extras
 Terminal=true

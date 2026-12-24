@@ -1,0 +1,23 @@
+# Maintainer: Hixenov <205503302+Hixenov@users.noreply.github.com>
+# ChatGPT and Claude the way Omarchy does it: web apps in windows of their own,
+# and a claude command that installs Claude Code on its first start.
+
+pkgname='hixos-ai'
+pkgver='1.0.0'
+pkgrel='1'
+pkgdesc='HixOS assistants: ChatGPT, Claude and Claude Code'
+url='https://github.com/Hixenov/HixOS'
+arch=('any')
+license=('GPL-2.0-or-later')
+# Firefox on Linux cannot open a site as an application
+depends=('bash' 'chromium' 'curl')
+source=('claude'
+	'hixos-chatgpt.desktop' 'hixos-claude.desktop' 'hixos-claude-code.desktop'
+	'hixos-chatgpt.svg' 'hixos-claude.svg' 'hixos-claude-code.svg')
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
+
+package() {
+	install -Dm755 -t "${pkgdir}/usr/bin/" claude
+	install -Dm644 -t "${pkgdir}/usr/share/applications/" ./*.desktop
+	install -Dm644 -t "${pkgdir}/usr/share/icons/hicolor/scalable/apps/" ./*.svg
+}

@@ -1,5 +1,5 @@
 # Maintainer: Hixenov <205503302+Hixenov@users.noreply.github.com>
-# Claude Code comes from its official installer: hixos-extras claude
+# Claude Code is in hixos-ai, with the desktop
 
 pkgname='hixos-dev'
 pkgver='1.0.0'

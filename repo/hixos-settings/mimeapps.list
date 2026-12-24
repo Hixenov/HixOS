@@ -1,0 +1,5 @@
+# Chromium only runs the web apps, links open in Firefox
+[Default Applications]
+text/html=firefox.desktop
+x-scheme-handler/http=firefox.desktop
+x-scheme-handler/https=firefox.desktop

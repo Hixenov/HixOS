@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Claude Code
+Comment=Claude for programming, in the terminal
+Comment[ru]=Claude для программирования, в терминале
+Icon=hixos-claude-code
+Exec=claude
+Terminal=true
+Categories=Development;

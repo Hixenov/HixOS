@@ -33,7 +33,7 @@ jobs:
       - name: Check shell scripts
         run: |
           mapfile -t scripts < <(git ls-files 'scripts/*.sh' 'installer/*.sh' \
-            installer/hixos-install repo/hixos-gpu/hixos-gpu repo/hixos-apps/hixos-extras \
+            installer/hixos-install repo/hixos-gpu/hixos-gpu repo/hixos-apps/hixos-extras repo/hixos-ai/claude \
             repo/hixos-apps/tradingview/tradingview-claude repo/hixos-boot/hixos-{boot-deploy,secureboot,sign-limine,windows})
           for script in "${scripts[@]}"; do bash -n "$script"; done
           shellcheck "${scripts[@]}"

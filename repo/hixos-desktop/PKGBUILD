@@ -3,7 +3,7 @@
 
 pkgname='hixos-desktop'
 pkgver='1.0.0'
-pkgrel='2'
+pkgrel='3'
 pkgdesc='HixOS desktop: Plasma, applications, sound, graphics and fonts'
 url='https://github.com/Hixenov/HixOS'
 arch=('any')
@@ -13,6 +13,7 @@ depends=(
 	bluez
 	networkmanager
 	# HixOS packages, built from repo/
+	hixos-ai
 	hixos-branding
 	hixos-gpu
 	hixos-settings

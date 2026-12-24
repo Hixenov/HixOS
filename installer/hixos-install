@@ -313,5 +313,6 @@ HixOS установлен. Вынь флешку и перезагрузи ПК
 
 Secure Boot: после первого запуска HixOS выполни  sudo hixos-secureboot enroll
 Windows: запусти её один раз и выполни  Resume-BitLocker -MountPoint C:
-TradingView, ProtonUp-Qt, Claude Code, Rust: ярлык «Дополнения HixOS» в меню
+ChatGPT, Claude, Claude Code: уже в меню, войди в свои аккаунты
+TradingView, ProtonUp-Qt, Rust: ярлык «Дополнения HixOS» в меню
 TEXT

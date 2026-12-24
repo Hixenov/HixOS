@@ -4,7 +4,7 @@
 
 pkgname='hixos-apps'
 pkgver='1.0.0'
-pkgrel='1'
+pkgrel='2'
 pkgdesc='HixOS applications: Telegram, Spotify, Flatpak and the hixos-extras command'
 url='https://github.com/Hixenov/HixOS'
 arch=('any')

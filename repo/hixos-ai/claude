@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Claude Code is not free software, so HixOS does not ship it. The first start
+# fetches it with the official installer. That one updates itself and comes
+# first in PATH from then on.
+set -euo pipefail
+
+program=$HOME/.local/bin/claude
+die() {
+    echo "claude: $*" >&2
+    # Started from the menu, the window would close at once
+    [[ ! -t 0 ]] || read -r -p 'Нажми Enter.' _ || true
+    exit 1
+}
+
+if [[ ! -x "$program" ]]; then
+    (( EUID != 0 )) || die "первый раз запусти без sudo"
+    echo "Первый запуск: ставлю Claude Code с claude.ai, это займёт минуту-две." >&2
+    script=$(mktemp)
+    trap 'rm -f -- "$script"' EXIT
+    # Whole file first: a broken download must not run halfway
+    curl -fsSL --proto '=https' -o "$script" https://claude.ai/install.sh || die "нет связи с claude.ai"
+    bash "$script" >&2 || die "установка не удалась, запусти claude ещё раз"
+    [[ -x "$program" ]] || die "установщик не создал $program"
+    rm -f -- "$script"
+fi
+exec "$program" "$@"

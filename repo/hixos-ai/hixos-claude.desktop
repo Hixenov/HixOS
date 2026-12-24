@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Claude
+Comment=Assistant of Anthropic
+Comment[ru]=Помощник Anthropic
+Icon=hixos-claude
+Exec=chromium --app=https://claude.ai
+StartupWMClass=chrome-claude.ai__-Default
+Categories=Network;
