@@ -1,0 +1,16 @@
+# Maintainer: Hixenov <205503302+Hixenov@users.noreply.github.com>
+# Claude Code comes from its official installer: hixos-extras claude
+
+pkgname='hixos-dev'
+pkgver='1.0.0'
+pkgrel='1'
+pkgdesc='HixOS development tools: Rust, GitHub, Docker, Node.js, Zed'
+url='https://github.com/Hixenov/HixOS'
+arch=('any')
+license=('GPL-2.0-or-later')
+depends=('base-devel' 'docker' 'docker-buildx' 'docker-compose' 'git' 'github-cli'
+	'nodejs' 'npm' 'rustup' 'zed')
+
+package() {
+	:
+}

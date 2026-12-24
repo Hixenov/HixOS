@@ -1,0 +1,16 @@
+# Maintainer: Hixenov <205503302+Hixenov@users.noreply.github.com>
+# Drivers are not here: hixos-gpu chooses them for the card.
+
+pkgname='hixos-gaming'
+pkgver='1.0.0'
+pkgrel='1'
+pkgdesc='HixOS games: Steam, GameMode, MangoHud, gamescope. Needs multilib'
+url='https://github.com/Hixenov/HixOS'
+arch=('any')
+license=('GPL-2.0-or-later')
+depends=('gamemode' 'gamescope' 'hixos-gpu' 'lib32-gamemode' 'lib32-mangohud' 'mangohud'
+	'ntsync-autoload' 'steam')
+
+package() {
+	:
+}

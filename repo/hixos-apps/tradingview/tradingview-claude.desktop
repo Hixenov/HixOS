@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=TradingView (Claude)
+Comment=TradingView with a local port for the MCP server
+Comment[ru]=TradingView с локальным портом для MCP-сервера
+Icon=tradingview
+Exec=tradingview-claude
+Categories=Office;Finance;

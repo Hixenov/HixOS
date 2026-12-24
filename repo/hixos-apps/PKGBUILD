@@ -1,0 +1,20 @@
+# Maintainer: Hixenov <205503302+Hixenov@users.noreply.github.com>
+# TradingView is not free software, so HixOS ships only the recipe in
+# tradingview/. hixos-extras downloads and builds it on the user's computer.
+
+pkgname='hixos-apps'
+pkgver='1.0.0'
+pkgrel='1'
+pkgdesc='HixOS applications: Telegram, Spotify, Flatpak and the hixos-extras command'
+url='https://github.com/Hixenov/HixOS'
+arch=('any')
+license=('GPL-2.0-or-later')
+depends=('base-devel' 'curl' 'flatpak' 'flatpak-kcm' 'spotify-launcher' 'telegram-desktop')
+source=('hixos-extras' 'hixos-extras.desktop')
+sha256sums=('SKIP' 'SKIP')
+
+package() {
+	install -Dm755 -t "${pkgdir}/usr/bin/" hixos-extras
+	install -Dm644 -t "${pkgdir}/usr/share/applications/" hixos-extras.desktop
+	install -Dm644 -t "${pkgdir}/usr/share/hixos/tradingview/" "${startdir}"/tradingview/*
+}

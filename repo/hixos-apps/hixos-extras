@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+# Programs that HixOS cannot ship itself or that live in the home folder.
+# Everything comes straight from its author, after a question.
+set -euo pipefail
+
+die() { echo "hixos-extras: $*" >&2; exit 1; }
+(( EUID != 0 )) || die "запусти без sudo"
+ok() { # question
+    local answer=
+    read -r -p "$1 Напиши «да»: " answer || true
+    [[ "$answer" == да ]] || { echo "Пропущено."; return 1; }
+}
+
+tradingview() {
+    local build=${XDG_CACHE_HOME:-$HOME/.cache}/hixos/tradingview
+    echo "TradingView Desktop: 125 МБ с серверов Snapcraft, куда его кладёт сам TradingView."
+    echo "Программа закрытая, условия: https://www.tradingview.com/policies/"
+    ok "Скачать, собрать пакет и установить?" || return 0
+    mkdir -p -- "$build"
+    cp -- /usr/share/hixos/tradingview/* "$build/"
+    (cd "$build" && makepkg --syncdeps --install --rmdeps --clean --force --needed --noconfirm)
+    echo "Готово. В меню два ярлыка: «TradingView» и «TradingView (Claude)»."
+}
+protonup() {
+    echo "ProtonUp-Qt с Flathub: ставит GE-Proton для игр из Windows. CS2 он не нужен."
+    ok "Установить?" || return 0
+    flatpak install --system --noninteractive flathub net.davidotek.pupgui2
+}
+claude() {
+    local script
+    echo "Claude Code, официальный установщик https://claude.ai/install.sh"
+    ok "Скачать и запустить?" || return 0
+    script=$(mktemp)
+    # Whole file first: a broken download must not run halfway
+    curl -fsSL --proto '=https' -o "$script" https://claude.ai/install.sh
+    bash "$script"
+    rm -f -- "$script"
+}
+rust() {
+    echo "Rust: стабильный набор инструментов через rustup."
+    ok "Установить?" || return 0
+    rustup default stable
+}
+
+if (( $# == 0 )); then
+    set -- tradingview protonup claude rust
+    trap 'read -r -p "Нажми Enter, чтобы закрыть окно." _ || true' EXIT
+fi
+for name in "$@"; do
+    case "$name" in
+        tradingview | protonup | claude | rust) echo; "$name" ;;
+        *) echo "usage: hixos-extras [tradingview] [protonup] [claude] [rust]" >&2; exit 2 ;;
+    esac
+done

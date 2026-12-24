@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# TradingView with the debug port that the TradingView MCP server uses.
+# Chromium opens it on 127.0.0.1 only, and the firewall of HixOS keeps it closed.
+# Anyone who can connect to this port controls TradingView, so it is a separate
+# launcher that never starts by itself.
+set -euo pipefail
+
+if pgrep -x tradingview >/dev/null && ! ss -Hltn 'sport = :9222' | grep . >/dev/null; then
+    message='TradingView уже запущен без доступа для Claude. Закрой его и открой этот ярлык ещё раз.'
+    kdialog --title 'TradingView (Claude)' --sorry "$message" 2>/dev/null || echo "$message" >&2
+    exit 1
+fi
+exec tradingview --remote-debugging-port=9222 "$@"
