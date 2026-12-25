@@ -10,6 +10,33 @@ sudo pacman -Syu
 
 То же самое делает ярлык «Обновить HixOS» (команда `hixos-update`), заодно он обновляет программы Flatpak. Напоминание появляется, если обновления закрывают известные уязвимости или прошло больше недели. Посмотреть список: `hixos-update-check --print`.
 
+## Подключить старую установку
+
+Нужно один раз, если HixOS поставлена с ISO, собранного до 25 декабря 2026 года. Новые системы подключены сразу.
+
+1. Поставь ключ и адрес репозитория:
+
+```
+cd /tmp
+curl -fLO https://github.com/Hixenov/HixOS/releases/download/repo/hixos-keyring-1.0.0-2-any.pkg.tar.zst
+sudo pacman -U hixos-keyring-1.0.0-2-any.pkg.tar.zst
+```
+
+2. Сверь отпечаток ключа. Должно быть `8ED4 86A3 0E36 EF73 DECA  9295 8F59 A0B6 63BB 3871`:
+
+```
+pacman-key --finger 'HixOS packages'
+```
+
+3. Добавь репозиторий и обновись:
+
+```
+grep -qx '\[hixos\]' /etc/pacman.conf || sudo sed -i '/^\[core\]$/i [hixos]\nSigLevel = Required DatabaseOptional\nInclude = /etc/pacman.d/hixos-mirrorlist\n' /etc/pacman.conf
+sudo pacman -Syu
+```
+
+Шифрование диска так не включить, для него нужна новая установка.
+
 ## Если после обновления система не запускается
 
 - **Меню HixOS открывается:** выбери снапшот, см. «Откат» в [install.md](install.md).
