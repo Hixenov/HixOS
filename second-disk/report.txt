@@ -1,0 +1,100 @@
+ok: installation
+ok: recovery key on the screen = no
+ok: type of the system partition = btrfs
+ok: the installer locked the disk again = no
+ok: partition table of the Windows disk = 774e214246fde5db26cd897ff72b95f41ad636253e292f362eaa014be6f1ef85
+ok: NTFS partition = df848df5a6836beff91a362ce7cb5bbfc8cd5b590d2fd82cf731e3f7cd82aada  -
+ok: whole Windows disk = 4ca42e7d4fb43b9bb666fe613d38542598f1cb0eed60d6f53484fe0951df6ac9  -
+ok: os-release = hixos
+ok: hostname = hixos
+ok: timezone = Asia/Yerevan
+ok: language = LANG=ru_RU.UTF-8
+ok: locales = en_US.utf8 ru_RU.utf8
+ok: plasmalogin = active
+ok: NetworkManager = active
+ok: limine-snapper-sync = active
+ok: snapper-cleanup.timer = active
+ok: the system is not encrypted = part
+ok: root subvolume = /@
+ok: other subvolumes = /@home /@log /@pkg
+ok: ESP is not mounted = 
+ok: ESP is not in fstab = 
+ok: both kernels in the menu = 2
+ok: kernel hashes in the menu = yes
+ok: Windows in the menu = yes
+ok: first boot entry = HixOS Boot Menu
+ok: spare boot entry without the chooser = 1
+ok: boot entries of Limine itself = 0
+ok: snapper config = root
+ok: snapshot of the fresh system = 1,single,,fresh install
+ok: resolv.conf in this snapshot = ../run/systemd/resolve/stub-resolv.conf
+ok: this snapshot is in the boot menu = yes
+ok: the user is in wheel = yes
+ok: no live user = no
+ok: sudo asks for a password = no
+ok: no repository of the live image = no
+ok: the HixOS repository comes first = hixos
+ok: signatures of HixOS packages = PackageRequired PackageTrustedOnly
+ok: the HixOS key is trusted = yes
+ok: terminal settings for the user = yes
+ok: nothing unsigned on /boot = 
+ok: firewall = active hixos
+ok: open services = dhcpv6-client kdeconnect
+ok: kernel settings = 1 1 1
+ok: LLMNR = no
+ok: editor of the boot menu = editor_enabled: no
+ok: update reminder = enabled
+ok: open ports = 
+ok: no programs that nobody asked for = no
+ok: no driver of NVIDIA = no
+ok: failed units = 
+ok: private key permissions = 600 root
+ok: KDE Connect port is open = yes
+ok: other ports are closed = no
+ok: wallet of the new user = kdewallet.kwl
+ok: chatgpt.com has a window of its own = chrome-chatgpt.com__-Default
+ok: chatgpt.com shows its page = yes
+ok: the chooser follows the number
+ok: only new versions are published = 2
+ok: unreachable: pacman says why = yes
+ok: unreachable: nothing was installed = 1.0.0-4 16.1+fedora+7-1
+ok: unsigned: pacman says why = yes
+ok: unsigned: nothing was installed = 1.0.0-4 16.1+fedora+7-1
+ok: stranger: pacman says why = yes
+ok: stranger: nothing was installed = 1.0.0-4 16.1+fedora+7-1
+ok: failed updates make no snapshots = 0 1
+ok: the check sees our packages too = hixos-boot shim-signed-bin
+ok: updated packages = 1.0.0-5 16.1+fedora+7-2
+ok: the new loader is on the ESP = no
+ok: the old loader is still there = 351e131d3c4a636704e9cae7d1296baf8a05beca9922cfebbfa48933c9bf1ad3  shimx64.efi
+ed4442fa88cccba3a9e6a32d21a8f4c56bf5aab184f1fb9aadde8d3a9d04dc27  mmx64.efi
+9635a1b41a47958fd2f8cec6ceb63a4eb63215d2307d3498772a8d51e4015282  grubx64.efi
+ok: the boot entry for it is the last one = HixOS Previous Loader
+ok: a pair of snapshots for each command = 6
+ok: snapshots in the boot menu = 1 2 3 4 5
+ok: the Windows button = yes
+ok: Secure Boot is on = 1
+ok: the login manager is gone = no
+ok: root is a writable layer over the snapshot = overlay
+ok: the snapshot is from before the update = 1.0.0-4 16.1+fedora+7-1
+ok: the login manager is back in the snapshot = yes
+ok: the spare kernel = yes
+ok: root after the restore = btrfs
+ok: the login manager after the restore = active
+ok: Secure Boot after the restore = 1
+ok: packages after the restore = 1.0.0-4 16.1+fedora+7-1
+ok: the firmware starts the previous loader = yes
+ok: Secure Boot with the previous loader = 1
+ok: the old loader is back in its place = 351e131d3c4a636704e9cae7d1296baf8a05beca9922cfebbfa48933c9bf1ad3  shimx64.efi
+ed4442fa88cccba3a9e6a32d21a8f4c56bf5aab184f1fb9aadde8d3a9d04dc27  mmx64.efi
+9635a1b41a47958fd2f8cec6ceb63a4eb63215d2307d3498772a8d51e4015282  grubx64.efi
+ok: the chooser starts bootmgfw.efi
+ok: restart before Windows, the chooser = yes
+ok: Limine starts bootmgfw.efi
+ok: restart before Windows, Limine = yes
+ok: anyone can read the disk = yes
+ok: partition table at the end = 774e214246fde5db26cd897ff72b95f41ad636253e292f362eaa014be6f1ef85
+ok: NTFS partition at the end = df848df5a6836beff91a362ce7cb5bbfc8cd5b590d2fd82cf731e3f7cd82aada  -
+ok: Windows files on the ESP at the end = f6f0b79435470243b6b3d2aab10f0e7c0d56d37c71906787e785163a6b7e6728  ./EFI/BOOT/BOOTX64.EFI
+1a3e570b67027dd16bcdeb9b61321144a4730a3e5a429a1e51d1a51feaa9d493  ./EFI/Microsoft/Boot/BCD
+f6f0b79435470243b6b3d2aab10f0e7c0d56d37c71906787e785163a6b7e6728  ./EFI/Microsoft/Boot/bootmgfw.efi

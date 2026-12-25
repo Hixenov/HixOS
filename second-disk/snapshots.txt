@@ -1,0 +1,15 @@
+number,type,description
+0,single,current
+1,single,fresh install
+2,pre,pacman -Syu --noconfirm linux limine
+3,post,hixos-boot limine linux shim-signed-bin
+4,pre,pacman -Rdd --noconfirm plasma-login-manager
+5,post,plasma-login-manager
+
+ ID │ Дата                │ Описание                                     
+────┼─────────────────────┼──────────────────────────────────────────────
+ 1  │ 2026-12-25 18:47:18 │ fresh install                                
+ 2  │ 2026-12-25 18:49:22 │ pacman -Syu --noconfirm linux limine         
+ 3  │ 2026-12-25 18:49:36 │ hixos-boot limine linux shim-signed-bin      
+ 4  │ 2026-12-25 18:49:39 │ pacman -Rdd --noconfirm plasma-login-manager 
+ 5  │ 2026-12-25 18:49:40 │ plasma-login-manager                         

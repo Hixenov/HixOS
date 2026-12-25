@@ -1,0 +1,35 @@
+Установка HixOS
+
+Установщик не меняет таблицу разделов. Он форматирует только те разделы,
+имена которых ты наберёшь сам. Разделы создай заранее, например в KDE
+Partition Manager или cfdisk:
+  · система, от 40 ГиБ, лучше от 100: игры большие
+  · /boot, от 2 ГиБ, лучше 4: здесь лежат ядра и снапшоты
+  · ESP уже есть, если на диске стоит Windows. На пустом диске создай
+    раздел «EFI System» на 300 МиБ
+/boot и ESP должны быть на одном диске.
+
+── BitLocker
+Если рядом Windows, до установки в ней нужно выполнить (PowerShell от
+администратора):
+  manage-bde -protectors -get C:                     и сохранить ключ вне этого ПК
+  Suspend-BitLocker -MountPoint C: -RebootCount 0
+Без ключа после изменений загрузки Windows может не открыться.
+
+── Диски
+NAME       SIZE TYPE FSTYPE   LABEL        PARTLABEL                    MOUNTPOINTS
+loop0      2,4G loop squashfs                                           /run/archiso/airootfs
+loop1      2,7G loop iso9660  HIXOS_202612                              
+├─loop1p1  2,6G part iso9660  HIXOS_202612 ISO9660                      
+└─loop1p2  159M part vfat     ARCHISO_EFI  Appended2                    
+sr0        2,7G rom  iso9660  HIXOS_202612                              /run/archiso/bootmnt
+vda         48G disk                                                    
+├─vda1     100M part vfat     SYSTEM       EFI system partition         
+├─vda2      16M part                       Microsoft reserved partition 
+├─vda3     300M part ntfs     Windows      Basic data partition         
+├─vda4       2G part                                                    
+└─vda5    45,6G part                                                    
+
+
+ОШИБКА: /dev/vda не раздел, а целый диск или другое устройство
+На дисках ничего не изменилось.

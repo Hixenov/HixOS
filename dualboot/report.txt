@@ -1,0 +1,158 @@
+ok: refuse-no-bitlocker refused
+ok: refuse-no-bitlocker left the disks alone = 62069c02c4c7f163
+7fc7638e40c09b88
+ok: refuse-esp-as-root refused
+ok: refuse-esp-as-root left the disks alone = 62069c02c4c7f163
+7fc7638e40c09b88
+ok: refuse-ntfs-as-root refused
+ok: refuse-ntfs-as-root left the disks alone = 62069c02c4c7f163
+7fc7638e40c09b88
+ok: refuse-reserved-as-boot refused
+ok: refuse-reserved-as-boot left the disks alone = 62069c02c4c7f163
+7fc7638e40c09b88
+ok: refuse-whole-disk refused
+ok: refuse-whole-disk left the disks alone = 62069c02c4c7f163
+7fc7638e40c09b88
+ok: refuse-same-partition refused
+ok: refuse-same-partition left the disks alone = 62069c02c4c7f163
+7fc7638e40c09b88
+ok: refuse-short-passphrase refused
+ok: refuse-short-passphrase left the disks alone = 62069c02c4c7f163
+7fc7638e40c09b88
+ok: refuse-russian-passphrase refused
+ok: refuse-russian-passphrase left the disks alone = 62069c02c4c7f163
+7fc7638e40c09b88
+ok: refuse-short-password refused
+ok: refuse-short-password left the disks alone = 62069c02c4c7f163
+7fc7638e40c09b88
+ok: refuse-wrong-name refused
+ok: refuse-wrong-name left the disks alone = 62069c02c4c7f163
+7fc7638e40c09b88
+ok: refuse-esp-write refused
+ok: refuse-esp-write left the disks alone = 62069c02c4c7f163
+7fc7638e40c09b88
+ok: refuse-full-esp refused
+ok: refuse-full-esp left the disks alone = 109fd1b8af869412
+b6f394b24309e46b
+ok: installation
+ok: recovery key on the screen = yes
+ok: type of the system partition = crypto_LUKS
+ok: the installer locked the disk again = no
+ok: partition table of the Windows disk = 6061391cb94f4152ad821d3e873cda8a56023a24869188f0aade1cbef2d2bbb4
+ok: NTFS partition = 00d412fa57ccead50d5a4e4ca30552427db244789d24feb9f22001540d752f9b  -
+ok: Windows files on the ESP = f6f0b79435470243b6b3d2aab10f0e7c0d56d37c71906787e785163a6b7e6728  ./EFI/BOOT/BOOTX64.EFI
+aadee66e918ca118a9e211254d83440beb94024739a9a38c31009892f5e7e9cd  ./EFI/Microsoft/Boot/BCD
+f6f0b79435470243b6b3d2aab10f0e7c0d56d37c71906787e785163a6b7e6728  ./EFI/Microsoft/Boot/bootmgfw.efi
+ok: new files on the ESP = grubx64.efi menu/grubx64.efi menu/mmx64.efi menu/refind.conf menu/shimx64.efi mmx64.efi shimx64.efi
+ok: the wrong passphrase does not open the disk = no
+ok: os-release = hixos
+ok: hostname = hixos
+ok: timezone = Asia/Yerevan
+ok: language = LANG=ru_RU.UTF-8
+ok: locales = en_US.utf8 ru_RU.utf8
+ok: plasmalogin = active
+ok: NetworkManager = active
+ok: limine-snapper-sync = active
+ok: snapper-cleanup.timer = active
+ok: the system is encrypted = crypt LUKS2
+ok: keys of the disk: passphrase and recovery key = 2 1
+ok: TRIM works = yes
+ok: root subvolume = /@
+ok: other subvolumes = /@home /@log /@pkg
+ok: ESP is not mounted = 
+ok: ESP is not in fstab = 
+ok: both kernels in the menu = 2
+ok: kernel hashes in the menu = yes
+ok: Windows in the menu = yes
+ok: first boot entry = HixOS Boot Menu
+ok: spare boot entry without the chooser = 1
+ok: boot entries of Limine itself = 0
+ok: snapper config = root
+ok: snapshot of the fresh system = 1,single,,fresh install
+ok: resolv.conf in this snapshot = ../run/systemd/resolve/stub-resolv.conf
+ok: this snapshot is in the boot menu = yes
+ok: the user is in wheel = yes
+ok: no live user = no
+ok: sudo asks for a password = no
+ok: no repository of the live image = no
+ok: the HixOS repository comes first = hixos
+ok: signatures of HixOS packages = PackageRequired PackageTrustedOnly
+ok: the HixOS key is trusted = yes
+ok: terminal settings for the user = yes
+ok: nothing unsigned on /boot = 
+ok: firewall = active hixos
+ok: open services = dhcpv6-client kdeconnect
+ok: kernel settings = 1 1 1
+ok: LLMNR = no
+ok: editor of the boot menu = editor_enabled: no
+ok: update reminder = enabled
+ok: open ports = 
+ok: NVIDIA module for 6.18.71-1-lts = yes
+ok: NVIDIA module for 7.3.10-arch1-1 = yes
+ok: NVIDIA module licence = Dual MIT/GPL
+ok: nouveau is switched off = yes
+ok: no nouveau in the initramfs = 0
+ok: programs = 
+ok: no driver for another card = no
+ok: groups of the user = yes no
+ok: Docker waits for its first use = active inactive
+ok: Docker runs a container = yes
+ok: Flathub = flathub
+ok: failed units = 
+ok: private key permissions = 600 root
+ok: KDE Connect port is open = yes
+ok: other ports are closed = no
+ok: desktop of the new user = active
+ok: TradingView is installed = yes
+ok: launchers of TradingView = tradingview-claude.desktop tradingview.desktop
+ok: missing libraries of TradingView = 
+ok: debug port before the start = 
+ok: debug port only on this computer = 127.0.0.1:9222
+ok: the port answers like Chromium = yes
+ok: nothing of it starts by itself = 
+ok: the reminder waits for an answer = active
+ok: Steam shows its window = yes
+ok: the chooser follows the number
+ok: only new versions are published = 2
+ok: unreachable: pacman says why = yes
+ok: unreachable: nothing was installed = 1.0.0-4 16.1+fedora+7-1
+ok: unsigned: pacman says why = yes
+ok: unsigned: nothing was installed = 1.0.0-4 16.1+fedora+7-1
+ok: stranger: pacman says why = yes
+ok: stranger: nothing was installed = 1.0.0-4 16.1+fedora+7-1
+ok: failed updates make no snapshots = 0 1 2 3 4 5 6 7
+ok: the check sees our packages too = hixos-boot shim-signed-bin
+ok: updated packages = 1.0.0-5 16.1+fedora+7-2
+ok: the new loader is on the ESP = no
+ok: the old loader is still there = 351e131d3c4a636704e9cae7d1296baf8a05beca9922cfebbfa48933c9bf1ad3  shimx64.efi
+ed4442fa88cccba3a9e6a32d21a8f4c56bf5aab184f1fb9aadde8d3a9d04dc27  mmx64.efi
+9bb2c6b4861e8124ea81648fe824aa9aabca95499741f35f714185f7182760a6  grubx64.efi
+ok: the boot entry for it is the last one = HixOS Previous Loader
+ok: a pair of snapshots for each command = 12
+ok: snapshots in the boot menu = 1 2 3 4 5 6 7 8 9 10 11
+ok: the Windows button = yes
+ok: Secure Boot is on = 1
+ok: the login manager is gone = no
+ok: root is a writable layer over the snapshot = overlay
+ok: the snapshot is from before the update = 1.0.0-4 16.1+fedora+7-1
+ok: the login manager is back in the snapshot = yes
+ok: the spare kernel = yes
+ok: root after the restore = btrfs
+ok: the login manager after the restore = active
+ok: Secure Boot after the restore = 1
+ok: packages after the restore = 1.0.0-4 16.1+fedora+7-1
+ok: the firmware starts the previous loader = yes
+ok: Secure Boot with the previous loader = 1
+ok: the old loader is back in its place = 351e131d3c4a636704e9cae7d1296baf8a05beca9922cfebbfa48933c9bf1ad3  shimx64.efi
+ed4442fa88cccba3a9e6a32d21a8f4c56bf5aab184f1fb9aadde8d3a9d04dc27  mmx64.efi
+9bb2c6b4861e8124ea81648fe824aa9aabca95499741f35f714185f7182760a6  grubx64.efi
+ok: the chooser starts bootmgfw.efi
+ok: restart before Windows, the chooser = yes
+ok: Limine starts bootmgfw.efi
+ok: restart before Windows, Limine = yes
+ok: anyone can read the disk = no
+ok: partition table at the end = 6061391cb94f4152ad821d3e873cda8a56023a24869188f0aade1cbef2d2bbb4
+ok: NTFS partition at the end = 00d412fa57ccead50d5a4e4ca30552427db244789d24feb9f22001540d752f9b  -
+ok: Windows files on the ESP at the end = f6f0b79435470243b6b3d2aab10f0e7c0d56d37c71906787e785163a6b7e6728  ./EFI/BOOT/BOOTX64.EFI
+aadee66e918ca118a9e211254d83440beb94024739a9a38c31009892f5e7e9cd  ./EFI/Microsoft/Boot/BCD
+f6f0b79435470243b6b3d2aab10f0e7c0d56d37c71906787e785163a6b7e6728  ./EFI/Microsoft/Boot/bootmgfw.efi

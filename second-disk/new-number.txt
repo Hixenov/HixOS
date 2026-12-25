@@ -1,0 +1,15 @@
+0009 -> 00AA
+BootCurrent: 000B
+Timeout: 0 seconds
+BootOrder: 000B,000A,00AA,0000,0001,0003,0004,0005,0006,0007,0008
+Boot0000* BootManagerMenuApp	FvVol(7cb8bdc9-f8eb-4f34-aaea-3ee4af6516a1)/FvFile(eec25bdc-67f2-4d95-b1d5-f81b2039d11d)
+Boot0001* EFI Firmware Setup	FvVol(7cb8bdc9-f8eb-4f34-aaea-3ee4af6516a1)/FvFile(462caa21-7614-4503-836e-8ab6f4662331)
+Boot0003* UEFI Misc Device	PciRoot(0x0)/Pci(0x4,0x0){auto_created_boot_option}
+Boot0004* UEFI Misc Device 2	PciRoot(0x0)/Pci(0x5,0x0){auto_created_boot_option}
+Boot0005* UEFI PXEv4 (MAC:525400123456)	PciRoot(0x0)/Pci(0x2,0x0)/MAC(525400123456,1)/IPv4(0.0.0.0,0,DHCP,0.0.0.0,0.0.0.0,0.0.0.0){auto_created_boot_option}
+Boot0006* UEFI PXEv6 (MAC:525400123456)	PciRoot(0x0)/Pci(0x2,0x0)/MAC(525400123456,1)/IPv6([::],0,Static,[::],[::],64){auto_created_boot_option}
+Boot0007* UEFI HTTPv4 (MAC:525400123456)	PciRoot(0x0)/Pci(0x2,0x0)/MAC(525400123456,1)/IPv4(0.0.0.0,0,DHCP,0.0.0.0,0.0.0.0,0.0.0.0)/Uri(){auto_created_boot_option}
+Boot0008* UEFI HTTPv6 (MAC:525400123456)	PciRoot(0x0)/Pci(0x2,0x0)/MAC(525400123456,1)/IPv6([::],0,Static,[::],[::],64)/Uri(){auto_created_boot_option}
+Boot000A* HixOS	HD(1,GPT,579ceafc-82d0-4968-8131-c8c26ad94b33,0x800,0x96000)/\EFI\hixos\shimx64.efi
+Boot000B* HixOS Boot Menu	HD(1,GPT,579ceafc-82d0-4968-8131-c8c26ad94b33,0x800,0x96000)/\EFI\hixos\menu\shimx64.efi
+Boot00AA* Windows Boot Manager	HD(1,GPT,d5985669-d4ce-4c9d-89d8-97ad846e96da,0x800,0x32000)/\EFI\Microsoft\Boot\bootmgfw.efi

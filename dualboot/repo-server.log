@@ -1,0 +1,26 @@
+127.0.0.1 - - [25/Dec/2026 14:55:02] "GET /unsigned/hixos.db HTTP/1.1" 200 -
+127.0.0.1 - - [25/Dec/2026 14:55:02] code 404, message File not found
+127.0.0.1 - - [25/Dec/2026 14:55:02] "GET /unsigned/hixos.db.sig HTTP/1.1" 404 -
+127.0.0.1 - - [25/Dec/2026 14:55:02] "GET /unsigned/hixos-boot-1.0.0-5-any.pkg.tar.zst HTTP/1.1" 200 -
+127.0.0.1 - - [25/Dec/2026 14:55:02] "GET /unsigned/shim-signed-bin-16.1+fedora+7-2-x86_64.pkg.tar.zst HTTP/1.1" 200 -
+127.0.0.1 - - [25/Dec/2026 14:55:02] code 404, message File not found
+127.0.0.1 - - [25/Dec/2026 14:55:02] "GET /unsigned/hixos-boot-1.0.0-5-any.pkg.tar.zst.sig HTTP/1.1" 404 -
+127.0.0.1 - - [25/Dec/2026 14:55:02] code 404, message File not found
+127.0.0.1 - - [25/Dec/2026 14:55:02] "GET /unsigned/shim-signed-bin-16.1+fedora+7-2-x86_64.pkg.tar.zst.sig HTTP/1.1" 404 -
+127.0.0.1 - - [25/Dec/2026 14:55:04] "GET /stranger/hixos.db HTTP/1.1" 304 -
+127.0.0.1 - - [25/Dec/2026 14:55:04] code 404, message File not found
+127.0.0.1 - - [25/Dec/2026 14:55:04] "GET /stranger/hixos.db.sig HTTP/1.1" 404 -
+127.0.0.1 - - [25/Dec/2026 14:55:05] "GET /stranger/shim-signed-bin-16.1+fedora+7-2-x86_64.pkg.tar.zst HTTP/1.1" 200 -
+127.0.0.1 - - [25/Dec/2026 14:55:05] "GET /stranger/hixos-boot-1.0.0-5-any.pkg.tar.zst HTTP/1.1" 200 -
+127.0.0.1 - - [25/Dec/2026 14:55:05] "GET /stranger/hixos-boot-1.0.0-5-any.pkg.tar.zst.sig HTTP/1.1" 200 -
+127.0.0.1 - - [25/Dec/2026 14:55:05] "GET /stranger/shim-signed-bin-16.1+fedora+7-2-x86_64.pkg.tar.zst.sig HTTP/1.1" 200 -
+127.0.0.1 - - [25/Dec/2026 14:55:08] "GET /good/hixos.db HTTP/1.1" 200 -
+127.0.0.1 - - [25/Dec/2026 14:55:08] code 404, message File not found
+127.0.0.1 - - [25/Dec/2026 14:55:08] "GET /good/hixos.db.sig HTTP/1.1" 404 -
+127.0.0.1 - - [25/Dec/2026 14:55:11] "GET /good/hixos.db HTTP/1.1" 304 -
+127.0.0.1 - - [25/Dec/2026 14:55:11] code 404, message File not found
+127.0.0.1 - - [25/Dec/2026 14:55:11] "GET /good/hixos.db.sig HTTP/1.1" 404 -
+127.0.0.1 - - [25/Dec/2026 14:55:11] "GET /good/shim-signed-bin-16.1+fedora+7-2-x86_64.pkg.tar.zst HTTP/1.1" 200 -
+127.0.0.1 - - [25/Dec/2026 14:55:11] "GET /good/hixos-boot-1.0.0-5-any.pkg.tar.zst HTTP/1.1" 200 -
+127.0.0.1 - - [25/Dec/2026 14:55:11] "GET /good/hixos-boot-1.0.0-5-any.pkg.tar.zst.sig HTTP/1.1" 200 -
+127.0.0.1 - - [25/Dec/2026 14:55:11] "GET /good/shim-signed-bin-16.1+fedora+7-2-x86_64.pkg.tar.zst.sig HTTP/1.1" 200 -

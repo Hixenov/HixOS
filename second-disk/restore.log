@@ -1,0 +1,32 @@
+ID снимка         : 2
+Дата              : 2026-12-25 18:49:22
+Описание          : pacman -Syu --noconfirm linux limine
+Способ отката     : replace
+Исключённые записи: [Windows*, windows*]
+
+ Восстановить снимок 2 (способ: replace)?
+ [r] восстановить | [l] список | [c] отмена
+
+Выбор [r/l/c]: Выбор [r/l/c]: r[K[16C
+
+Описание резервного подтома @: 
+
+Монтирую Btrfs...
+Готово: mount -t btrfs -o subvol=/ /dev/disk/by-uuid/dfd0c17f-45db-4b3c-9be3-707769a23236 /run/lss/
+Восстанавливаю снимок 2...
+Create snapshot of '/run/lss/@/.snapshots/2/snapshot' in '/run/lss/@_lss_2026-12-25T18:51:39'
+Готово: btrfs subvolume snapshot '/run/lss/@/.snapshots/2/snapshot' '/run/lss/@_lss_2026-12-25T18:51:39'
+Готово: mv '/run/lss/@' '/run/lss/@_backup_2026-12-25T18:51:39'
+Готово: mv '/run/lss/@_lss_2026-12-25T18:51:39' '/run/lss/@'
+Переношу дочерние подтомы в родительский подтом @
+Готово: mv '/run/lss/@_backup_2026-12-25T18:51:39/var/lib/portables' '/run/lss/@/var/lib/'
+Готово: mv '/run/lss/@_backup_2026-12-25T18:51:39/var/lib/machines' '/run/lss/@/var/lib/'
+Готово: mv '/run/lss/@_backup_2026-12-25T18:51:39/.snapshots' '/run/lss/@/'
+Добавляю запись «копия перед восстановлением #2» в список Snapper и меню загрузки...
+Готово: mv '/run/lss/@_backup_2026-12-25T18:51:39' '/run/lss/@/.snapshots/6/snapshot'
+Сохранено /run/lss/@/.snapshots/6/info.xml
+Восстанавливаю подходящие версии ядра...
+Сохранено: /boot/8648d88e4fe340aa9750e8338b735292/limine_history/snapshots.json
+Обновлено: /boot/limine.conf
+
+Восстановление завершено. Перезагрузить? [Y/n]: 

@@ -1,0 +1,27 @@
+number,type,description
+0,single,current
+1,single,fresh install
+2,pre,/usr/bin/pacman --noconfirm -S --asdeps squashfs-tools
+3,post,squashfs-tools
+4,pre,/usr/bin/pacman --noconfirm -Rnu squashfs-tools
+5,post,squashfs-tools
+6,pre,/usr/bin/pacman --noconfirm -U --needed /home/tester/.cache/hixos/tradin
+7,post,tradingview
+8,pre,pacman -Syu --noconfirm linux limine
+9,post,hixos-boot limine linux shim-signed-bin
+10,pre,pacman -Rdd --noconfirm plasma-login-manager
+11,post,plasma-login-manager
+
+ ID │ Дата                │ Описание                                                                 
+────┼─────────────────────┼──────────────────────────────────────────────────────────────────────────
+ 1  │ 2026-12-25 18:49:29 │ fresh install                                                            
+ 2  │ 2026-12-25 18:53:01 │ /usr/bin/pacman --noconfirm -S --asdeps squashfs-tools                   
+ 3  │ 2026-12-25 18:53:02 │ squashfs-tools                                                           
+ 4  │ 2026-12-25 18:53:11 │ /usr/bin/pacman --noconfirm -Rnu squashfs-tools                          
+ 5  │ 2026-12-25 18:53:13 │ squashfs-tools                                                           
+ 6  │ 2026-12-25 18:53:14 │ /usr/bin/pacman --noconfirm -U --needed /home/tester/.cache/hixos/tradin 
+ 7  │ 2026-12-25 18:53:16 │ tradingview                                                              
+ 8  │ 2026-12-25 18:55:12 │ pacman -Syu --noconfirm linux limine                                     
+ 9  │ 2026-12-25 18:55:24 │ hixos-boot limine linux shim-signed-bin                                  
+ 10 │ 2026-12-25 18:55:27 │ pacman -Rdd --noconfirm plasma-login-manager                             
+ 11 │ 2026-12-25 18:55:28 │ plasma-login-manager                                                     

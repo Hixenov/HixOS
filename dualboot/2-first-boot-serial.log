@@ -1,0 +1,25 @@
+[2J[001;001H[=3h[2J[001;001H[2J[001;001H[8;042;160t[2J[001;001HBdsDxe: loading Boot000A "HixOS Boot Menu" from HD(1,GPT,39485E2D-C9D2-44A3-AB6B-2722080A74D5,0x800,0x32000)/\EFI\hixos\menu\shimx64.efi
+BdsDxe: starting Boot000A "HixOS Boot Menu" from HD(1,GPT,39485E2D-C9D2-44A3-AB6B-2722080A74D5,0x800,0x32000)/\EFI\hixos\menu\shimx64.efi
+Invalid call efi_update_mem_attrs(addr:0x79397680-0x7939867F, size:0x1000, +r, -wx)
+ addr is not page aligned
+[001;001H[001;001H[2J[001;001H[=3h[2J[001;001H[2J[001;001H[8;042;160t[2J[001;001HBdsDxe: loading Boot00AA "Windows Boot Manager" from HD(1,GPT,39485E2D-C9D2-44A3-AB6B-2722080A74D5,0x800,0x32000)/\EFI\Microsoft\Boot\bootmgfw.efi
+BdsDxe: starting Boot00AA "Windows Boot Manager" from HD(1,GPT,39485E2D-C9D2-44A3-AB6B-2722080A74D5,0x800,0x32000)/\EFI\Microsoft\Boot\bootmgfw.efi
+[2J[001;001H[001;001HUEFI Interactive Shell v2.2
+EDK II
+UEFI v2.70 (EDK II, 0x00010000)
+[1m[33m[40mMapping table[0m[37m[40m
+[1m[33m[40m      FS0:[0m[37m[40m [1m[37m[40mAlias(s):[0m[37m[40mHD1b:;BLK2:
+          PciRoot(0x0)/Pci(0x4,0x0)/HD(1,GPT,39485E2D-C9D2-44A3-AB6B-2722080A74D5)
+[1m[33m[40m      FS1:[0m[37m[40m [1m[37m[40mAlias(s):[0m[37m[40mHD1e:;BLK5:
+          PciRoot(0x0)/Pci(0x4,0x0)/HD(4,GPT,670A50D0-9A86-4999-8D12-1F00A9EE668E)
+[1m[33m[40m     BLK1:[0m[37m[40m [1m[37m[40mAlias(s):[0m[37m[40m
+          PciRoot(0x0)/Pci(0x4,0x0)
+[1m[33m[40m     BLK3:[0m[37m[40m [1m[37m[40mAlias(s):[0m[37m[40m
+          PciRoot(0x0)/Pci(0x4,0x0)/HD(2,GPT,0942603A-DE88-4172-9783-81E871117E5B)
+[1m[33m[40m     BLK4:[0m[37m[40m [1m[37m[40mAlias(s):[0m[37m[40m
+          PciRoot(0x0)/Pci(0x4,0x0)/HD(3,GPT,C8439878-11AE-4861-96D5-D622A6DEAB04)
+[1m[33m[40m     BLK6:[0m[37m[40m [1m[37m[40mAlias(s):[0m[37m[40m
+          PciRoot(0x0)/Pci(0x4,0x0)/HD(5,GPT,FF65A8ED-65D3-41A0-96B5-67EB90339450)
+[1m[33m[40m     BLK0:[0m[37m[40m [1m[37m[40mAlias(s):[0m[37m[40m
+          PciRoot(0x0)/Pci(0x1F,0x2)/Sata(0x2,0xFFFF,0x0)
+[019;001HPress [1m[37m[40mESC[0m[37m[40m in 5 seconds to skip [1m[33m[40mstartup.nsh[0m[37m[40m or any other key to continue.
