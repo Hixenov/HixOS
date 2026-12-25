@@ -84,13 +84,18 @@ expect_fail 'there is a key already' make_key drive2 public
 expect_fail 'must not be in the repository' make_key "$here" public
 key=$(cut -d : -f 1 public/hixos-trusted)
 expect 'owner trust' "$key:4:" "$(cat public/hixos-trusted)"
-expect 'the main key can be read again' "$key" \
-    "$(gpg --batch --quiet --pinentry-mode loopback --passphrase-file passphrase --decrypt drive/hixos-master.gpg |
-        gpg --batch --with-colons --show-keys | awk -F: '$1 == "fpr" {print $10; exit}')"
+main_key() { # packets of the file, without the need of a passphrase
+    gpg --batch --list-packets drive/hixos-master.gpg
+}
+expect 'the main key is protected and alone' '1 1 0' \
+    "$(main_key | grep -c ':secret key packet:') $(main_key | grep -c 'protect count:') $(main_key | grep -c ':secret sub key packet:' || true)"
+echo 'too short' >short
+mkdir public2
+expect_fail 'the passphrase is too short' env PASSPHRASE_FILE=short STORE=cat "$here/make-signing-key.sh" drive2 public2
 # From here on like on GitHub: only the subkey
 gpg --batch --quiet --import subkey.asc
-expect 'GitHub gets no main key' '# +' \
-    "$(gpg --list-secret-keys --with-colons "$key" | awk -F: '$1 == "sec" || $1 == "ssb" {print $15}' | paste -sd ' ')"
+expect 'GitHub gets no main key, only one subkey' 'sec:# ssb:+' \
+    "$(gpg --list-secret-keys --with-colons | awk -F: '$1 == "sec" || $1 == "ssb" {print $1 ":" $15}' | xargs)"
 new_key stranger
 stranger=$fingerprint
 export KEYRING=public/hixos.gpg

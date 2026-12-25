@@ -4,14 +4,14 @@
 #
 # usage: make-signing-key.sh <flash drive> [<public folder>]
 #   flash drive    existing folder outside of this repository. Gets the main key,
-#                  hixos-master.gpg, encrypted with a passphrase. While the script
-#                  works, the unencrypted key is also there and nowhere else.
+#                  hixos-master.gpg, protected by a passphrase
 #   public folder  for the public key, normally repo/hixos-keyring
 #
-# GitHub gets only a subkey for signatures, as the secret PACKAGES_SIGNING_KEY of
-# the environment "packages". It lasts 2 years and can be replaced with the main
-# key. For tests: STORE is a command that takes the subkey instead of GitHub,
-# PASSPHRASE_FILE has the passphrase.
+# The main key is protected from the start, it is never written without the
+# passphrase. GitHub gets only a subkey for signatures, as the secret
+# PACKAGES_SIGNING_KEY of the environment "packages". It lasts 2 years and can be
+# replaced with the main key. For tests: STORE is a command that takes the subkey
+# instead of GitHub, PASSPHRASE_FILE has the passphrase.
 set -euo pipefail
 
 die() { echo "make-signing-key: $*" >&2; exit 1; }
@@ -40,33 +40,71 @@ store() {
     fi
 }
 
-GNUPGHOME=$(mktemp -d "$drive/hixos-key.XXXXXX")
-export GNUPGHOME
-trap 'gpgconf --kill all || true; rm -rf -- "$GNUPGHOME"' EXIT
-chmod 700 "$GNUPGHOME"
-if [[ -t 0 ]]; then GPG_TTY=$(tty); export GPG_TTY; fi
-ask=()
 if [[ -n "${PASSPHRASE_FILE:-}" ]]; then
-    ask=(--batch --pinentry-mode loopback --passphrase-file "$PASSPHRASE_FILE")
+    passphrase=$(<"$PASSPHRASE_FILE")
+else
+    echo "Passphrase for the main key: at least 16 characters, English letters, digits and signs."
+    echo "Nothing appears while you type."
+    read -rsp 'Passphrase: ' passphrase; echo
+    read -rsp 'Once more: ' again; echo
+    [[ "$passphrase" == "$again" ]] || die "the passphrases differ, start again"
 fi
+(( ${#passphrase} >= 16 )) || die "the passphrase is too short"
+# Other letters can have different bytes on another system
+(LC_ALL=C; [[ "$passphrase" =~ ^[\ -~]*$ ]]) || die "only English letters, digits and signs"
 
-gpg --batch --quiet --passphrase '' --quick-generate-key 'HixOS packages' ed25519 cert never
-main=$(gpg --list-keys --with-colons | awk -F: '$1 == "fpr" {print $10; exit}')
-gpg --batch --quiet --passphrase '' --quick-add-key "$main" ed25519 sign 2y
-subkey=$(gpg --list-keys --with-colons "$main" | awk -F: '$1 == "fpr" {last = $10} END {print last}')
-[[ "$main" =~ ^[0-9A-F]{40}$ && "$subkey" =~ ^[0-9A-F]{40}$ && "$main" != "$subkey" ]] || die "no key"
+tmp=$(mktemp -d)
+finish() {
+    local home
+    for home in "$tmp/make" "$tmp/check" "$tmp/other"; do gpgconf --homedir "$home" --kill all 2>/dev/null || true; done
+    rm -rf -- "${tmp:?}"
+}
+trap finish EXIT
+# mktemp gives a private folder. Git Bash on Windows cannot set modes, gpg only warns.
+mkdir "$tmp/make" "$tmp/check" "$tmp/other"
+chmod 700 "$tmp/make" "$tmp/check" "$tmp/other" 2>/dev/null || true
+# The script asks for the passphrase itself, so no window of gpg may appear
+echo "pinentry-program $(type -P false)" |
+    tee "$tmp/make/gpg-agent.conf" "$tmp/check/gpg-agent.conf" >"$tmp/other/gpg-agent.conf"
+make=(gpg --homedir "$tmp/make" --batch --quiet)
+check=(gpg --homedir "$tmp/check" --batch --quiet)
+other=(gpg --homedir "$tmp/other" --batch --quiet)
+with_passphrase() { "$@" --pinentry-mode loopback --passphrase-fd 3 "${last[@]}" 3< <(printf '%s' "$passphrase"); }
 
-echo "The passphrase for the main key: once to set it, then again to check the file."
-gpg --batch --export-secret-keys "$main" |
-    gpg "${ask[@]}" --quiet --no-symkey-cache --symmetric --cipher-algo AES256 --output "$drive/hixos-master.gpg"
-# Is the file readable, and is it the same key?
-saved=$(gpg "${ask[@]}" --quiet --no-symkey-cache --decrypt "$drive/hixos-master.gpg" |
-    gpg --batch --with-colons --show-keys | awk -F: '$1 == "fpr" {print $10; exit}')
-[[ "$saved" == "$main" ]] || die "cannot read $drive/hixos-master.gpg, delete it and start again"
+last=(--quick-generate-key 'HixOS packages' ed25519 cert never)
+with_passphrase "${make[@]}"
+main=$("${make[@]}" --list-keys --with-colons | awk -F: '$1 == "fpr" {print $10; exit}')
+[[ "$main" =~ ^[0-9A-F]{40}$ ]] || die "no key"
 
+# Before the subkey exists: that one has no passphrase and must not be in the file
+last=(--export-secret-keys "$main")
+with_passphrase "${make[@]}" >"$tmp/hixos-master.gpg"
+# Can the file be used with this passphrase? Another name needs a signature.
+last=(--import "$tmp/hixos-master.gpg")
+with_passphrase "${check[@]}"
+last=(--quick-add-uid "$main" 'test')
+with_passphrase "${check[@]}" || die "the main key does not work"
+
+# GitHub needs a subkey without a passphrase, but gpg gives a new subkey the
+# passphrase of the main key. So make a separate key without one, copy its secret
+# part and add it as a subkey for signatures. Only the key editor can do that.
+"${other[@]}" --passphrase '' --quick-generate-key 'subkey' ed25519 sign never
+grip=$("${other[@]}" --list-secret-keys --with-colons --with-keygrip | awk -F: '$1 == "grp" {print $10; exit}')
+[[ "$grip" =~ ^[0-9A-F]{40}$ ]] || die "no subkey"
+cp -- "$tmp/other/private-keys-v1.d/$grip.key" "$tmp/make/private-keys-v1.d/"
+# 13 is "Existing key", q accepts "sign"
+printf '%s\n' addkey 13 "$grip" q 2y save |
+    gpg --homedir "$tmp/make" --quiet --expert --no-tty --command-fd 0 --pinentry-mode loopback \
+        --passphrase-fd 3 --edit-key "$main" 3< <(printf '%s' "$passphrase") >/dev/null
+passphrase='' again=''
+subkey=$("${make[@]}" --list-keys --with-colons "$main" | awk -F: '$1 == "sub" && $12 == "s" && $7 != "" {ok = 1} ok && $1 == "fpr" {print $10; exit}')
+[[ "$subkey" =~ ^[0-9A-F]{40}$ && "$main" != "$subkey" ]] || die "no subkey"
+
+cp -- "$tmp/hixos-master.gpg" "$drive/hixos-master.gpg"
+cmp -- "$tmp/hixos-master.gpg" "$drive/hixos-master.gpg"
 # The exclamation mark: this subkey only, the main key stays out
-gpg --batch --armor --export-secret-subkeys "$subkey!" | store
-gpg --batch --export "$main" >"$public/hixos.gpg"
+"${make[@]}" --armor --export-secret-subkeys "$subkey!" | store
+"${make[@]}" --export "$main" >"$public/hixos.gpg"
 echo "$main:4:" >"$public/hixos-trusted"
 : >"$public/hixos-revoked"
 
