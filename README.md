@@ -40,3 +40,7 @@ Workflow `secure-boot` загружает в QEMU цепочку shim → Limine
 ## Чужие программы в образе
 
 - [Cybercenter](https://github.com/masterhej/cybercenter) 1.10.0, © 2026 Aleksandr Oreskin и CYBERFRACTURE.COM, лицензия AGPL-3.0-or-later. Пакет автора без изменений, исходники этой версии: [тег v1.10.0](https://github.com/masterhej/cybercenter/tree/v1.10.0). Тексты лицензии и NOTICE лежат в системе в `/usr/share/licenses/cybercenter` и `/usr/share/doc/cybercenter`.
+
+## Лицензия
+
+Код HixOS: [GPL-2.0-or-later](LICENSE), обои: CC-BY-SA-4.0. У пакетов других авторов свои лицензии, они указаны в их `PKGBUILD`.
