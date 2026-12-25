@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Tests for package-sources.sh, check-versions.sh and prepare-repo.sh with tiny
-# packages and a throwaway key. Needs pacman, gnupg and git.
+# Tests for package-sources.sh, check-versions.sh, make-signing-key.sh and
+# prepare-repo.sh with tiny packages and throwaway keys. Needs pacman, gnupg and git.
 set -euo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
@@ -72,12 +72,28 @@ new_key() { # name: a main key and, like in production, a subkey for signatures
     fingerprint=$(gpg --list-keys --with-colons "=$1" | awk -F: '/^fpr/ {print $10; exit}')
     gpg --batch --quiet --passphrase '' --quick-add-key "$fingerprint" ed25519 sign 2y
 }
-new_key test
-key=$fingerprint
+mkdir drive public
+echo 'a long test passphrase' >passphrase
+make_key() { env PASSPHRASE_FILE="$tmp/passphrase" STORE="cat >'$tmp/subkey.asc'" "$here/make-signing-key.sh" "$@"; }
+make_key drive public
+expect 'only the encrypted main key is on the drive' hixos-master.gpg "$(ls -A drive)"
+expect 'public files' 'hixos-revoked hixos-trusted hixos.gpg' "$(cd public && printf '%s\n' * | LC_ALL=C sort | xargs)"
+expect_fail 'hixos-master.gpg exists' make_key drive public
+mkdir drive2
+expect_fail 'there is a key already' make_key drive2 public
+expect_fail 'must not be in the repository' make_key "$here" public
+key=$(cut -d : -f 1 public/hixos-trusted)
+expect 'owner trust' "$key:4:" "$(cat public/hixos-trusted)"
+expect 'the main key can be read again' "$key" \
+    "$(gpg --batch --quiet --pinentry-mode loopback --passphrase-file passphrase --decrypt drive/hixos-master.gpg |
+        gpg --batch --with-colons --show-keys | awk -F: '$1 == "fpr" {print $10; exit}')"
+# From here on like on GitHub: only the subkey
+gpg --batch --quiet --import subkey.asc
+expect 'GitHub gets no main key' '# +' \
+    "$(gpg --list-secret-keys --with-colons "$key" | awk -F: '$1 == "sec" || $1 == "ssb" {print $15}' | paste -sd ' ')"
 new_key stranger
 stranger=$fingerprint
-gpg --export "$key" >trusted.gpg
-export KEYRING=trusted.gpg
+export KEYRING=public/hixos.gpg
 
 package built hixos-one 1.0.0-1 first
 package built hixos-two 1.0.0-1 first

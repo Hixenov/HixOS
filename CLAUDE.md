@@ -25,6 +25,7 @@ scripts/make-boot-menu-art.py   ладони для меню выбора сис
 scripts/build.sh      сборка ISO → out/
 scripts/package-sources.sh, check-versions.sh   у изменённого пакета должен быть новый номер
 scripts/prepare-repo.sh    подпись и база для открытого репозитория пакетов
+scripts/make-signing-key.sh  ключ подписи пакетов, запускает только владелец
 scripts/check-actions.sh   действия GitHub только по хешу коммита
 scripts/github-settings.sh настройки безопасности GitHub, --apply после открытия репозитория
 scripts/build-packages.sh  сборка пакетов из repo/ в локальный репозиторий
