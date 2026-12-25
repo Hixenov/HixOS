@@ -101,7 +101,7 @@ subkey=$("${make[@]}" --list-keys --with-colons "$main" | awk -F: '$1 == "sub" &
 [[ "$subkey" =~ ^[0-9A-F]{40}$ && "$main" != "$subkey" ]] || die "no subkey"
 
 cp -- "$tmp/hixos-master.gpg" "$drive/hixos-master.gpg"
-cmp -- "$tmp/hixos-master.gpg" "$drive/hixos-master.gpg"
+[[ "$(sha256sum <"$tmp/hixos-master.gpg")" == "$(sha256sum <"$drive/hixos-master.gpg")" ]] || die "the copy on the drive is damaged"
 # The exclamation mark: this subkey only, the main key stays out
 "${make[@]}" --armor --export-secret-subkeys "$subkey!" | store
 "${make[@]}" --export "$main" >"$public/hixos.gpg"
