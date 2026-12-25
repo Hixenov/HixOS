@@ -3,7 +3,7 @@
 
 pkgname='hixos-keyring'
 pkgver='1.0.0'
-pkgrel='1'
+pkgrel='2'
 pkgdesc='Public key and address of the HixOS package repository'
 url='https://github.com/Hixenov/HixOS'
 arch=('any')
@@ -11,16 +11,12 @@ license=('GPL-2.0-or-later')
 depends=('pacman')
 backup=('etc/pacman.d/hixos-mirrorlist')
 install='hixos-keyring.install'
-source=('hixos-mirrorlist')
-sha256sums=('SKIP')
+source=('hixos-mirrorlist' 'hixos.gpg' 'hixos-trusted' 'hixos-revoked')
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP')
 
 package() {
 	install -Dm644 hixos-mirrorlist "${pkgdir}/etc/pacman.d/hixos-mirrorlist"
-	# hixos.gpg, hixos-trusted and hixos-revoked, see "Providing a keyring for
-	# import" in pacman-key(8). The key is made before the first publication.
-	# Until then hixos-install sets up no repository.
-	local file
-	for file in "${startdir}"/hixos.gpg "${startdir}"/hixos-{trusted,revoked}; do
-		[[ ! -e "${file}" ]] || install -Dm644 -t "${pkgdir}/usr/share/pacman/keyrings/" "${file}"
-	done
+	# See "Providing a keyring for import" in pacman-key(8). Made by
+	# scripts/make-signing-key.sh.
+	install -Dm644 -t "${pkgdir}/usr/share/pacman/keyrings/" hixos.gpg hixos-{trusted,revoked}
 }
