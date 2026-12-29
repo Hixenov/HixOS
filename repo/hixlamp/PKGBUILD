@@ -10,9 +10,9 @@ license=('MIT')
 depends=('gcc-libs' 'glibc')
 makedepends=('rust')
 options=('!debug')
-_commit='e64109ab65f6bbc83fe3a1ef273e722cd0bb2252'
+_commit='ce41b75c415de1b3ccfa45871919b57887aa65a8'
 source=("${pkgname}-${_commit}.tar.gz::${url}/archive/${_commit}.tar.gz")
-sha256sums=('574e7cb73d7eeae5927ab68f6732e906ba457676a8e99df19a204b92c78ec5fb')
+sha256sums=('2f9b47b473055f0b97640197d75683258348d413307a6b33b1fa4ddb6696d441')
 
 prepare() {
 	cd "${pkgname}-${_commit}"
@@ -33,8 +33,6 @@ package() {
 	cd "${pkgname}-${_commit}"
 	install -Dm755 -t "${pkgdir}/usr/bin/" target/release/hixlamp
 	install -Dm644 -t "${pkgdir}/usr/share/applications/" packaging/linux/hixlamp.desktop
-	# Ctrl+Alt+L
-	install -Dm644 -t "${pkgdir}/usr/share/kglobalaccel/" packaging/linux/hixlamp-seen.desktop
 	install -Dm644 -t "${pkgdir}/usr/share/icons/hicolor/scalable/apps/" packaging/linux/hixlamp.svg
 	install -Dm644 -t "${pkgdir}/usr/share/licenses/${pkgname}/" LICENSE
 }
