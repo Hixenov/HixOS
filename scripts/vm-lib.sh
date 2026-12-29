@@ -147,10 +147,13 @@ chown hixos:hixos /home/hixos/ask"
     screenshot 11-hixlamp-behind
     verify 'the light blinks for a window behind' 01 "$(lamp)"
     guest "$1 systemctl --user stop test-kate" || true
-    # The terminal is in front again
-    sleep 4
+    # The terminal is in front again, but the last key was over 30 seconds ago
+    sleep 6
     screenshot 12-hixlamp-front
-    verify 'opening the window stops the light' 0 "$(lamp)"
+    verify 'the light goes on while nobody is there' 01 "$(lamp)"
+    keys shift
+    sleep 1
+    verify 'coming back to the window stops the light' 0 "$(lamp)"
 
     guest "$1 systemd-run --user --quiet --collect --unit=test-again bash /home/hixos/ask four Stop" || true
     sleep 2
