@@ -19,7 +19,7 @@ gh run download <run-id> --repo Hixenov/HixOS --name iso
 sha256sum -c *.iso.sha256
 ```
 
-Вручную, на Arch Linux с правами root и пакетами `archiso base-devel git gnu-efi gradle librsvg`: `./scripts/build.sh`.
+Вручную, на Arch Linux с правами root и пакетами `archiso base-devel git gnu-efi gradle librsvg rust`: `./scripts/build.sh`.
 
 ## VM на Windows
 

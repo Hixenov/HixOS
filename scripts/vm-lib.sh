@@ -91,6 +91,75 @@ check_web_app() { # prefix, site, screenshot name
     guest "$1 systemctl --user stop $unit" || true
 }
 
+# HixLamp with a stand-in for Claude Code: does the Caps Lock light really blink?
+# $1 runs a command in the session of the user, inside the guest.
+lamp() { # what the light does for three seconds: 0 off, 01 blinks
+    # shellcheck disable=SC2016
+    guest 'for i in $(seq 60); do cat /sys/class/leds/*::capslock/brightness; sleep 0.05; done | sort -u | tr -d "\n"' || true
+}
+lamp_caps() { # prefix; Caps Lock as KWin tells it to HixLamp
+    local status locks
+    status=$(guest "$1 systemd-run --user --quiet --collect --pipe --wait /usr/bin/hixlamp --status") || true
+    echo "hixlamp: $status" >&2
+    locks=$(sed -n 's/.*locks: Some(\([0-9]*\)).*/\1/p' <<<"$status")
+    if [[ -z "$locks" ]]; then echo unknown; elif (( locks & 4 )); then echo on; else echo off; fi
+}
+check_hixlamp() { # prefix
+    guest "cat >/home/hixos/ask <<'END'
+event() { printf '{\"session_id\":\"%s\",\"hook_event_name\":\"%s\"}' \"\$1\" \"\$2\" | hixlamp --hook; }
+event \"\$1\" \"\$2\"
+if [ -n \"\$3\" ]; then sleep \"\$3\"; event \"\$1\" \"\$2\"; fi
+exec sleep 300
+END
+chown hixos:hixos /home/hixos/ask"
+    guest "$1 systemd-run --user --quiet --collect --unit=test-hixlamp /usr/bin/hixlamp" || true
+    sleep 5
+    verify 'HixLamp knows that Caps Lock is off' off "$(lamp_caps "$1")"
+    keys caps_lock
+    sleep 1
+    verify 'HixLamp sees Caps Lock go on' on "$(lamp_caps "$1")"
+    keys caps_lock
+
+    guest "$1 systemd-run --user --quiet --collect --unit=test-working bash /home/hixos/ask one UserPromptSubmit" || true
+    sleep 2
+    verify 'the light is quiet while Claude works' 0 "$(lamp)"
+    guest "$1 systemd-run --user --quiet --collect --unit=test-done bash /home/hixos/ask two Stop" || true
+    sleep 2
+    verify 'the light blinks when Claude is done' 01 "$(lamp)"
+    screenshot 10-hixlamp
+    keys ctrl-alt-l
+    sleep 2
+    verify 'Ctrl+Alt+L stops the light' 0 "$(lamp)"
+
+    # A question in the terminal in front needs no light, one behind Kate does
+    keys meta_l-ret
+    sleep 8
+    type_text 'bash ask three '
+    keys shift-p
+    type_text 'ermission'
+    keys shift-r
+    type_text 'equest 20'
+    keys ret
+    sleep 3
+    verify 'no light for the window in front' 0 "$(lamp)"
+    guest "$1 systemd-run --user --quiet --collect --unit=test-kate kate --startanon" || true
+    sleep 20
+    screenshot 11-hixlamp-behind
+    verify 'the light blinks for a window behind' 01 "$(lamp)"
+    guest "$1 systemctl --user stop test-kate" || true
+    # The terminal is in front again
+    sleep 4
+    screenshot 12-hixlamp-front
+    verify 'opening the window stops the light' 0 "$(lamp)"
+
+    guest "$1 systemd-run --user --quiet --collect --unit=test-again bash /home/hixos/ask four Stop" || true
+    sleep 2
+    guest "$1 systemctl --user stop test-hixlamp" || true
+    sleep 1
+    verify 'the light is off after HixLamp ends' 0 "$(lamp)"
+    guest "$1 journalctl --user -u test-hixlamp --no-pager | tail -n 20" || true
+}
+
 # --- QEMU guest agent: one JSON object per line over a socket ---
 agent_request() { # json, seconds to wait
     local line

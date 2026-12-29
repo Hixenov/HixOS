@@ -158,6 +158,9 @@ if [[ "${SMOKE_TYPING:-0}" == 1 ]]; then
     type_text 'claude'
     sleep 3
     screenshot 09-menu
+    keys esc
+    sleep 1
+    check_hixlamp "$user_prefix HOME=/home/hixos"
 fi
 
 if grep -q '^FAIL' "$report"; then

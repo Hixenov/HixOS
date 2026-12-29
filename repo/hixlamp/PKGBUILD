@@ -1,0 +1,40 @@
+# Maintainer: Hixenov <205503302+Hixenov@users.noreply.github.com>
+
+pkgname='hixlamp'
+pkgver='0.2.0'
+pkgrel='1'
+pkgdesc='The Caps Lock light calls you when Claude Code needs you'
+url='https://github.com/Hixenov/hixlamp'
+arch=('x86_64')
+license=('MIT')
+depends=('gcc-libs' 'glibc')
+makedepends=('rust')
+options=('!debug')
+_commit='e64109ab65f6bbc83fe3a1ef273e722cd0bb2252'
+source=("${pkgname}-${_commit}.tar.gz::${url}/archive/${_commit}.tar.gz")
+sha256sums=('574e7cb73d7eeae5927ab68f6732e906ba457676a8e99df19a204b92c78ec5fb')
+
+prepare() {
+	cd "${pkgname}-${_commit}"
+	cargo fetch --locked --target x86_64-unknown-linux-gnu
+}
+
+build() {
+	cd "${pkgname}-${_commit}"
+	cargo build --frozen --release
+}
+
+check() {
+	cd "${pkgname}-${_commit}"
+	cargo test --frozen --release
+}
+
+package() {
+	cd "${pkgname}-${_commit}"
+	install -Dm755 -t "${pkgdir}/usr/bin/" target/release/hixlamp
+	install -Dm644 -t "${pkgdir}/usr/share/applications/" packaging/linux/hixlamp.desktop
+	# Ctrl+Alt+L
+	install -Dm644 -t "${pkgdir}/usr/share/kglobalaccel/" packaging/linux/hixlamp-seen.desktop
+	install -Dm644 -t "${pkgdir}/usr/share/icons/hicolor/scalable/apps/" packaging/linux/hixlamp.svg
+	install -Dm644 -t "${pkgdir}/usr/share/licenses/${pkgname}/" LICENSE
+}

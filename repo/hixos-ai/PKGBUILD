@@ -4,13 +4,13 @@
 
 pkgname='hixos-ai'
 pkgver='1.0.0'
-pkgrel='1'
+pkgrel='2'
 pkgdesc='HixOS assistants: ChatGPT, Claude and Claude Code'
 url='https://github.com/Hixenov/HixOS'
 arch=('any')
 license=('GPL-2.0-or-later')
 # Firefox on Linux cannot open a site as an application
-depends=('bash' 'chromium' 'curl')
+depends=('bash' 'chromium' 'curl' 'hixlamp')
 # Plasma finds the icon of a window by the name of its menu entry, and Chromium
 # calls these windows chrome-<site>__-Default
 source=('claude'
