@@ -362,6 +362,11 @@ if [[ "$scenario" == dualboot ]]; then
     sleep 10
     screenshot 23-steam
     guest "journalctl -b _UID=1000 --no-pager | tail -n 150; $steam_window" >"$smoke_dir/steam.log" 2>&1 || true
+    log "HixOS Dock on an encrypted disk"
+    guest 'pkill -x steam; sleep 5' || true
+    switch_look "${user_prefix/hixos/tester}" org.hixos.dock
+    sleep 40
+    screenshot 24-dock
     guest 'loginctl terminate-user tester; rm -f /etc/sudoers.d/99-test /etc/plasmalogin.conf.d/99-test.conf; systemctl restart plasmalogin' || true
 else
     log "login with the password"
