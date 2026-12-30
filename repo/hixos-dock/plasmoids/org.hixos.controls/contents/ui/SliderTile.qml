@@ -42,6 +42,9 @@ Rectangle {
             id: slider
             Layout.fillWidth: true
             Accessible.name: tile.label
+            // For the arrow keys and the wheel, without it they move by 0.1 of 10000.
+            // Up to 20 steps Plasma draws a mark for each.
+            stepSize: (to - from) / 25
             onMoved: tile.moved(value)
 
             // Follows the real value, but not while a finger is on it
