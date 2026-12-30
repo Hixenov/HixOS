@@ -178,10 +178,14 @@ video_open() {
     # shellcheck disable=SC2016
     guest 'ls -l "/proc/$(pgrep -ox plasmashell)/fd" | grep wallpaper.mp4 >/dev/null && echo yes || echo no' || true
 }
+switch_look() { # prefix, theme; the tool needs the display, so the user manager starts it
+    guest "$1 systemd-run --user --quiet --collect --pipe --wait /usr/bin/plasma-apply-lookandfeel --apply $2 --resetLayout" >&2 || true
+}
 check_dock() { # prefix
     local playing paused panels='print(panels().map(function(p) { return p.location; }).sort().join(" "))'
     local widgets='.widgets().map(function(w) { return w.type.replace("org.kde.plasma.", ""); }).join(" ")'
-    guest "$1 plasma-apply-lookandfeel --apply org.hixos.dock --resetLayout" >&2 || true
+    guest 'pkill -x ghostty' || true
+    switch_look "$1" org.hixos.dock
     sleep 40
     screenshot 13-dock
     verify 'dock: panels' 'bottom top' "$(shell_says "$1" "$panels")"
@@ -203,14 +207,14 @@ check_dock() { # prefix
     verify 'dock: a fullscreen window stops the video' yes "$( (( playing > 20 && paused * 3 < playing )) && echo yes || echo no)"
     guest "$1 systemctl --user stop test-full" || true
 
-    guest "$1 plasma-apply-lookandfeel --apply org.hixos.desktop --resetLayout" >&2 || true
+    switch_look "$1" org.hixos.desktop
     sleep 20
     screenshot 15-dock-off
     verify 'first look again: panels' bottom "$(shell_says "$1" "$panels")"
     verify 'first look again: wallpaper' org.kde.image "$(shell_says "$1" 'print(desktops()[0].wallpaperPlugin)')"
     verify 'first look again: the video is closed' no "$(video_open)"
     verify 'Plasma never crashed' 0 "$(guest "$1 systemctl --user show -P NRestarts plasma-plasmashell.service" || true)"
-    guest "$1 journalctl --user -u plasma-plasmashell --no-pager | tail -n 60" >"$smoke_dir/plasmashell.log" 2>&1 || true
+    guest 'journalctl -b _UID=1000 _COMM=plasmashell --no-pager | tail -n 80' >"$smoke_dir/plasmashell.log" 2>&1 || true
 }
 
 # --- QEMU guest agent: one JSON object per line over a socket ---
