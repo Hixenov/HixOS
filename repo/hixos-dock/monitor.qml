@@ -61,7 +61,8 @@ PlasmoidItem {
                     }
                     thickness: Math.round(Kirigami.Units.gridUnit / 4)
                     smoothEnds: true
-                    backgroundColor: Qt.alpha(Kirigami.Theme.textColor, 0.15)
+                    // The chart draws this colour without its transparency
+                    backgroundColor: Kirigami.ColorUtils.linearInterpolation(Kirigami.Theme.backgroundColor, Kirigami.Theme.textColor, 0.15)
                     valueSources: Charts.SingleValueSource {
                         value: meter.known ? sensor.value : 0
                     }
