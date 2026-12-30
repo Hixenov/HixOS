@@ -37,6 +37,7 @@ scripts/vm-lib.sh     общий код тестов в VM
 scripts/test-vm.sh    запуск ISO в QEMU (UEFI, OVMF)
 scripts/test-install.sh    установка, дуалбут и откат в QEMU на файлах-образах
 docs/install.md       установка рядом с Windows и откат
+docs/desktop.md       два вида рабочего стола, живые обои
 docs/updates.md       обновление системы, выпуск пакетов, утечка ключа
 docs/decisions.md     журнал решений: что выбрали и почему
 docs/superpowers/plans/     общий план и задачи по фазам
@@ -122,7 +123,7 @@ gh api repos/Hixenov/HixOS/actions/runs/<id>/jobs
 
 ## Ключевые решения по системе
 - База: Arch Linux + archiso. В os-release: `ID=hixos`, `ID_LIKE=arch`.
-- Рабочий стол: KDE Plasma 6 на Wayland, плюс KDE Connect (телефон Samsung Galaxy).
+- Рабочий стол: KDE Plasma 6 на Wayland, плюс KDE Connect (телефон Samsung Galaxy). Второй вид: глобальная тема HixOS Dock (`repo/hixos-dock`), по умолчанию остаётся HixOS.
 - ФС и откат: Btrfs + snapper + snap-pac, загрузка в снапшоты из меню. Запасное ядро — linux-lts.
 - Загрузчик: Limine через shim + MOK, ключи прошивки не меняем. Файлы в `EFI/hixos/` на ESP Windows, ядра и `limine.conf` на FAT32 4 ГиБ. Рядом с Windows перед ним графическое меню rEFInd (`repo/refind-hixos`), отдельной записью в прошивке. Запасной вариант `sbctl` только после отдельного «ок». Подробности в плане и `docs/decisions.md`.
 - Шифрование: раздел системы в LUKS2, по умолчанию включено. Пароль диска и ключ восстановления, без TPM.
