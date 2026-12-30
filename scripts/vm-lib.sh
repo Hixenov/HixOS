@@ -202,6 +202,12 @@ switch_look() { # prefix, theme; the tool needs the display, so the user manager
 island_says() { # prefix, name of the setting
     shell_says "$1" "var w = panels().map(function(p) { return p.widgets(\"org.hixos.island\"); }).filter(function(l) { return l.length; })[0][0]; w.currentConfigGroup = [\"General\"]; print(w.readConfig(\"$2\"))"
 }
+brightness() { # prefix; of the first screen
+    # shellcheck disable=SC2016
+    guest "$1"' sh -c '"'"'s=org.kde.ScreenBrightness; o=/org/kde/ScreenBrightness
+        d=$(busctl --user --json=short get-property $s $o $s DisplaysDBusNames | jq -r ".data[0]")
+        busctl --user --json=short get-property $s $o/$d $s.Display Brightness | jq .data'"'" || echo 0
+}
 check_controls() { # prefix; the window opens with "Do not disturb" chosen
     local inhibit='org.freedesktop.PowerManagement.Inhibit /org/freedesktop/PowerManagement/Inhibit org.freedesktop.PowerManagement.Inhibit'
     local notices='org.freedesktop.Notifications /org/freedesktop/Notifications org.freedesktop.Notifications'
@@ -215,8 +221,17 @@ check_controls() { # prefix; the window opens with "Do not disturb" chosen
     # Plasma waits five seconds before it takes such a wish seriously
     sleep 8
     verify 'controls: the screen stays on' 'b true' "$(guest "$1 busctl --user call $inhibit HasInhibit" || true)"
-    # Night light, look, screenshot, search, then the button of the volume
-    keys tab tab tab tab tab spc
+    # Night light, look, screenshot, search, the button of the brightness, its slider
+    local full lower
+    full=$(brightness "$1")
+    keys tab tab tab tab tab tab left
+    sleep 2
+    lower=$(brightness "$1")
+    echo "controls: brightness $full, after one step $lower" >&2
+    verify 'controls: the slider makes the screen darker' yes "$( (( lower > 0 && lower < full )) && echo yes || echo no)"
+    keys right
+    # The button of the volume
+    keys tab spc
     sleep 1
     verify 'controls: the sound is off' yes "$(guest "$1 wpctl get-volume @DEFAULT_AUDIO_SINK@" | grep MUTED >/dev/null && echo yes || echo no)"
     screenshot 14-controls-on
