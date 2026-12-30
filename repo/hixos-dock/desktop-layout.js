@@ -10,9 +10,7 @@ bar.height = 2 * Math.ceil(units(1.7) / 2);
 bar.floating = false;
 bar.opacity = "translucent";
 
-var menu = bar.addWidget("org.kde.plasma.kickoff");
-menu.currentConfigGroup = ["General"];
-menu.writeConfig("icon", "hixos-logo");
+bar.addWidget("org.kde.plasma.kickoff");
 // The menu of the active window. Programs without one leave it empty.
 bar.addWidget("org.kde.plasma.appmenu");
 bar.addWidget("org.kde.plasma.panelspacer");
@@ -60,9 +58,7 @@ for (var i = 0; i < allDesktops.length; i++) {
 // Widgets in a column on the left, only on the first screen
 var column = [
     ["org.kde.plasma.digitalclock", 5],
-    ["org.kde.plasma.mediacontroller", 7],
-    ["org.kde.plasma.systemmonitor.cpu", 7],
-    ["org.kde.plasma.systemmonitor.memory", 7]
+    ["org.hixos.monitor", 5]
 ];
 var y = 3;
 for (var w = 0; w < column.length && allDesktops.length > 0; w++) {

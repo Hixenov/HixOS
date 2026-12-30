@@ -1,0 +1,15 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [{ "Name": "Hixenov" }],
+        "Category": "System Information",
+        "Description": "Processor, memory, graphics card and disk as four rings",
+        "Description[ru]": "Процессор, память, видеокарта и диск в виде четырёх колец",
+        "Icon": "utilities-system-monitor",
+        "Id": "org.hixos.monitor",
+        "License": "GPL-2.0-or-later",
+        "Name": "HixOS Monitor",
+        "Website": "https://github.com/Hixenov/HixOS"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

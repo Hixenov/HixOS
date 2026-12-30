@@ -10,10 +10,11 @@ pkgdesc='HixOS Dock, a global theme for Plasma with a menu bar, a dock and a liv
 url='https://github.com/Hixenov/HixOS'
 arch=('any')
 license=('GPL-2.0-or-later' 'CC-BY-SA-4.0')
-depends=('hixos-branding' 'plasma-desktop' 'plasma-workspace' 'plasma6-wallpapers-smart-video-wallpaper-reborn')
+depends=('hixos-branding' 'kquickcharts' 'ksystemstats' 'libksysguard' 'plasma-desktop' 'plasma-workspace'
+	'plasma6-wallpapers-smart-video-wallpaper-reborn')
 makedepends=('ffmpeg' 'python-numpy')
-source=('desktop-layout.js' 'make-wallpaper.py' 'metadata.json')
-sha256sums=('SKIP' 'SKIP' 'SKIP')
+source=('desktop-layout.js' 'make-wallpaper.py' 'metadata.json' 'monitor.json' 'monitor.qml')
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
 
 build() {
 	python make-wallpaper.py "${startdir}/../../branding/logo-dots-big.txt" wallpaper.mp4
@@ -22,10 +23,13 @@ build() {
 
 package() {
 	local theme="${pkgdir}/usr/share/plasma/look-and-feel/org.hixos.dock"
+	local monitor="${pkgdir}/usr/share/plasma/plasmoids/org.hixos.monitor"
 	install -Dm644 metadata.json "${theme}/metadata.json"
 	install -Dm644 desktop-layout.js "${theme}/contents/layouts/org.kde.plasma.desktop-layout.js"
 	install -Dm644 preview.png "${theme}/contents/previews/preview.png"
 	# Colours, icons and the still wallpaper are the ones of the HixOS theme
 	install -Dm644 "${startdir}/../../branding/plasma/defaults" "${theme}/contents/defaults"
+	install -Dm644 monitor.json "${monitor}/metadata.json"
+	install -Dm644 monitor.qml "${monitor}/contents/ui/main.qml"
 	install -Dm644 wallpaper.mp4 "${pkgdir}/usr/share/hixos/dock/wallpaper.mp4"
 }
