@@ -3,7 +3,9 @@ function units(count) {
     return Math.round(gridUnit * count);
 }
 
-// --- Menu bar ---
+// --- Bar on top ---
+// No menu of the active window here: a long one pushes the island and the clock
+// out of their places
 var bar = new Panel;
 bar.location = "top";
 bar.height = 2 * Math.ceil(units(1.7) / 2);
@@ -14,8 +16,6 @@ var menu = bar.addWidget("org.kde.plasma.kickoff");
 menu.currentConfigGroup = ["General"];
 menu.writeConfig("icon", "hixos-menu");
 menu.writeConfig("menuLabel", "HixOS");
-// The menu of the active window. Programs without one leave it empty.
-bar.addWidget("org.kde.plasma.appmenu");
 // Between two spacers a widget stands in the middle of the screen
 bar.addWidget("org.kde.plasma.panelspacer");
 var island = bar.addWidget("org.hixos.island"); // also makes the bar see-through
