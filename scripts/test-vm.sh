@@ -50,7 +50,7 @@ report=$smoke_dir/report.txt
 : >"$serial"
 # A mouse that jumps to a point, and a sound card that nobody hears
 desk_devices=(-qmp "unix:$tmp/qmp,server=on,wait=off" -device qemu-xhci -device usb-tablet
-    -audiodev none,id=quiet -device ich9-intel-hda -device hda-output,audiodev=quiet)
+    -audiodev "none,id=quiet" -device ich9-intel-hda -device "hda-output,audiodev=quiet")
 "${qemu[@]}" "${agent_devices[@]}" "${desk_devices[@]}" -serial "file:$serial" &
 qemu_pid=$!
 
