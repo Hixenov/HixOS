@@ -184,6 +184,8 @@ switch_look() { # prefix, theme; the tool needs the display, so the user manager
 check_dock() { # prefix
     local playing paused panels='print(panels().map(function(p) { return p.location; }).sort().join(" "))'
     local widgets='.widgets().map(function(w) { return w.type.replace("org.kde.plasma.", ""); }).join(" ")'
+    # A stand-in for a music player, python-dbus is there for firewalld
+    guest "base64 -d >/home/hixos/player.py <<<$(base64 -w 0 "${BASH_SOURCE[0]%/*}/tests/fake-player.py")" || true
     guest 'pkill -x ghostty; pkill -x kate' || true
     switch_look "$1" org.hixos.dock
     sleep 40
@@ -194,7 +196,7 @@ check_dock() { # prefix
     screenshot 13-dock-menu
     guest "$1 systemctl --user stop test-menu" || true
     verify 'dock: panels' 'bottom top' "$(shell_says "$1" "$panels")"
-    verify 'dock: menu bar' 'kickoff appmenu panelspacer systemtray digitalclock' \
+    verify 'dock: menu bar' 'kickoff appmenu panelspacer org.hixos.island panelspacer systemtray digitalclock' \
         "$(shell_says "$1" "print(panels().filter(function(p) { return p.location == \"top\"; })[0]$widgets)")"
     verify 'dock: programs' 'icontasks trash' \
         "$(shell_says "$1" "print(panels().filter(function(p) { return p.location == \"bottom\"; })[0]$widgets)")"
@@ -202,8 +204,25 @@ check_dock() { # prefix
         "$(shell_says "$1" "print(desktops()[0]$widgets)")"
     verify 'dock: wallpaper' luisbocanegra.smart.video.wallpaper.reborn \
         "$(shell_says "$1" 'print(desktops()[0].wallpaperPlugin)')"
-    verify 'dock: errors of our widget' 0 \
-        "$(guest 'journalctl -b _UID=1000 --no-pager | grep -c org.hixos.monitor/' || true)"
+    guest "$1 gdbus call --session --dest org.freedesktop.Notifications --object-path /org/freedesktop/Notifications \
+        --method org.freedesktop.Notifications.Notify Test 0 '' 'Привет от HixOS' '' '[]' '{}' 9000" >/dev/null || true
+    sleep 2
+    screenshot 13-island-notice
+    sleep 10
+    guest "$1 systemd-run --user --quiet --collect --unit=test-player python3 /home/hixos/player.py" || true
+    sleep 4
+    screenshot 13-island-music
+    keys meta_l-h
+    sleep 3
+    screenshot 13-island-open
+    keys right
+    sleep 4
+    screenshot 13-island-performance
+    keys esc
+    guest "$1 systemctl --user stop test-player" || true
+    guest 'journalctl -b _UID=1000 --no-pager | grep org.hixos | head -n 20' >&2 || true
+    verify 'dock: errors of our widgets' 0 \
+        "$(guest 'journalctl -b _UID=1000 --no-pager | grep -cE "org.hixos.(monitor|island)/"' || true)"
     verify 'dock: the video is open' yes "$(video_open)"
     playing=$(shell_cpu)
     guest "$1 systemd-run --user --quiet --collect --unit=test-full konsole --fullscreen" || true
