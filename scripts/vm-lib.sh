@@ -212,7 +212,8 @@ check_controls() { # prefix; the window opens with "Do not disturb" chosen
     sleep 1
     verify 'controls: do not disturb goes on' 'b true' "$(guest "$1 busctl --user get-property $notices Inhibited" || true)"
     keys tab spc
-    sleep 1
+    # Plasma waits five seconds before it takes such a wish seriously
+    sleep 8
     verify 'controls: the screen stays on' 'b true' "$(guest "$1 busctl --user call $inhibit HasInhibit" || true)"
     # Night light, look, screenshot, search, then the button of the volume
     keys tab tab tab tab tab spc
