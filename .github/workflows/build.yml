@@ -26,7 +26,7 @@ jobs:
     container: archlinux:latest
     steps:
       - name: Install tools
-        run: pacman -Syu --noconfirm --needed git jq shellcheck actionlint fish
+        run: pacman -Syu --noconfirm --needed git jq shellcheck actionlint fish qt6-declarative
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Trust the checkout
         run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
@@ -43,6 +43,10 @@ jobs:
         run: |
           mapfile -t files < <(git ls-files '*.fish')
           for file in "${files[@]}"; do fish --no-execute "$file"; done
+      - name: Check the syntax of the widgets
+        run: |
+          mapfile -t files < <(git ls-files '*.qml')
+          for file in "${files[@]}"; do /usr/lib/qt6/bin/qmlformat "$file" >/dev/null; done
       - name: Check workflows
         run: |
           actionlint
