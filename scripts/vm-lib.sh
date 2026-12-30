@@ -184,19 +184,26 @@ switch_look() { # prefix, theme; the tool needs the display, so the user manager
 check_dock() { # prefix
     local playing paused panels='print(panels().map(function(p) { return p.location; }).sort().join(" "))'
     local widgets='.widgets().map(function(w) { return w.type.replace("org.kde.plasma.", ""); }).join(" ")'
-    guest 'pkill -x ghostty' || true
+    guest 'pkill -x ghostty; pkill -x kate' || true
     switch_look "$1" org.hixos.dock
     sleep 40
     screenshot 13-dock
+    # A program that starts now hands its menu to the panel
+    guest "$1 systemd-run --user --quiet --collect --unit=test-menu kate --startanon" || true
+    sleep 20
+    screenshot 13-dock-menu
+    guest "$1 systemctl --user stop test-menu" || true
     verify 'dock: panels' 'bottom top' "$(shell_says "$1" "$panels")"
     verify 'dock: menu bar' 'kickoff appmenu panelspacer systemtray digitalclock' \
         "$(shell_says "$1" "print(panels().filter(function(p) { return p.location == \"top\"; })[0]$widgets)")"
     verify 'dock: programs' 'icontasks trash' \
         "$(shell_says "$1" "print(panels().filter(function(p) { return p.location == \"bottom\"; })[0]$widgets)")"
-    verify 'dock: widgets' 'digitalclock mediacontroller systemmonitor.cpu systemmonitor.memory' \
+    verify 'dock: widgets' 'digitalclock org.hixos.monitor' \
         "$(shell_says "$1" "print(desktops()[0]$widgets)")"
     verify 'dock: wallpaper' luisbocanegra.smart.video.wallpaper.reborn \
         "$(shell_says "$1" 'print(desktops()[0].wallpaperPlugin)')"
+    verify 'dock: errors of our widget' 0 \
+        "$(guest 'journalctl -b _UID=1000 --no-pager | grep -c org.hixos.monitor/' || true)"
     verify 'dock: the video is open' yes "$(video_open)"
     playing=$(shell_cpu)
     guest "$1 systemd-run --user --quiet --collect --unit=test-full konsole --fullscreen" || true
