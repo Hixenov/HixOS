@@ -1,0 +1,24 @@
+Первый запуск: ставлю Claude Code с claude.ai, это займёт минуту-две.
+Setting up Claude Code...
+
+Checking installation…
+Installing Claude Code native build latest…
+Setting up launcher and shell integration…
+✔ Claude Code successfully installed!
+
+  Version: 2.1.358
+
+  Location: ~/.local/bin/claude
+
+
+  Next: Run claude to get started
+
+⚠ Setup notes:
+  ● Native installation exists but ~/.local/bin is not in your PATH. Run:
+
+    echo 'export PATH="$HOME/.local/bin:$PATH"' >> your shell config file && source your shell config file
+
+
+✅ Installation complete!
+
+2.1.358 (Claude Code)

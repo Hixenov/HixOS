@@ -1,0 +1,68 @@
+дек 31 00:01:31 hixos plasmashell[683]: Member visible of the object PlasmaQuick::Dialog overrides a member of the base object. Consider renaming it or adding final or override specifier
+дек 31 00:01:31 hixos plasmashell[683]: Activity added twice "8101acd2-93b6-4ba8-bb72-68ab45cf093d"
+дек 31 00:01:33 hixos plasmashell[683]: QSqlQuery::value: not positioned on a valid record
+дек 31 00:01:33 hixos plasmashell[683]: QSqlQuery::value: not positioned on a valid record
+дек 31 00:01:33 hixos plasmashell[683]: QSqlQuery::value: not positioned on a valid record
+дек 31 00:01:33 hixos plasmashell[683]: QSqlQuery::value: not positioned on a valid record
+дек 31 00:01:33 hixos plasmashell[683]: QSqlQuery::value: not positioned on a valid record
+дек 31 00:01:33 hixos plasmashell[683]: QSqlQuery::value: not positioned on a valid record
+дек 31 00:01:33 hixos plasmashell[683]: QSqlQuery::value: not positioned on a valid record
+дек 31 00:01:33 hixos plasmashell[683]: QSqlQuery::value: not positioned on a valid record
+дек 31 00:01:33 hixos plasmashell[683]: QSqlQuery::value: not positioned on a valid record
+дек 31 00:01:33 hixos plasmashell[683]: QSqlQuery::value: not positioned on a valid record
+дек 31 00:01:33 hixos plasmashell[683]: QSqlQuery::value: not positioned on a valid record
+дек 31 00:01:33 hixos plasmashell[683]: QSqlQuery::value: not positioned on a valid record
+дек 31 00:01:33 hixos plasmashell[683]: QSqlQuery::value: not positioned on a valid record
+дек 31 00:01:33 hixos plasmashell[683]: QSqlQuery::value: not positioned on a valid record
+дек 31 00:01:33 hixos plasmashell[683]: QSqlQuery::value: not positioned on a valid record
+дек 31 00:01:33 hixos plasmashell[683]: QSqlQuery::value: not positioned on a valid record
+дек 31 00:01:35 hixos plasmashell[683]: Failed to register with host portal QDBusError("org.freedesktop.portal.Error.Failed", "Could not register app ID: Connection already associated with an application ID")
+дек 31 00:01:36 hixos plasmashell[683]: No object for name "@DEFAULT_SOURCE@" returning nullptr
+дек 31 00:04:14 hixos plasmashell[683]: No default firefox profile found
+дек 31 00:06:04 hixos plasmashell[683]: Activity added twice "8101acd2-93b6-4ba8-bb72-68ab45cf093d"
+дек 31 00:06:05 hixos plasmashell[683]: Member enabled of the object DBusSignalMonitor_QMLTYPE_811 overrides a member of the base object. Consider renaming it or adding final or override specifier
+дек 31 00:06:05 hixos plasmashell[683]: Using Qt multimedia with FFmpeg version n9.1 GPL version 3 or later
+дек 31 00:06:05 hixos plasmashell[683]: Failed to open VDPAU backend libvdpau_nvidia.so: невозможно открыть разделяемый объектный файл: Нет такого файла или каталога
+дек 31 00:06:05 hixos plasmashell[683]: Data for "Sleep States" not found
+дек 31 00:06:05 hixos plasmashell[683]: Data for "Sleep States" not found
+дек 31 00:06:05 hixos plasmashell[683]: file:///usr/share/plasma/wallpapers/luisbocanegra.smart.video.wallpaper.reborn/contents/ui/DayNightCyclePlugin.qml:2:1: module "com.github.luisbocanegra.svwr" is not installed
+дек 31 00:06:06 hixos plasmashell[683]: [mov,mp4,m4a,3gp,3g2,mj2 @ 0x5596a712c700] Could not find codec parameters for stream 0 (Video: h264 (avc1 / 0x31637661), none, 2560x1440, 2407 kb/s): unspecified pixel format
+дек 31 00:06:06 hixos plasmashell[683]: Consider increasing the value for the 'analyzeduration' (0) and 'probesize' (5000000) options
+дек 31 00:06:06 hixos plasmashell[683]: Input #0, mov,mp4,m4a,3gp,3g2,mj2, from '/usr/share/hixos/dock/wallpaper.mp4':
+дек 31 00:06:06 hixos plasmashell[683]:   Metadata:
+дек 31 00:06:06 hixos plasmashell[683]:     major_brand     : isom
+дек 31 00:06:06 hixos plasmashell[683]:     minor_version   : 512
+дек 31 00:06:06 hixos plasmashell[683]:     compatible_brands: isomiso2avc1mp41
+дек 31 00:06:06 hixos plasmashell[683]:     encoder         : Lavf63.16.100
+дек 31 00:06:06 hixos plasmashell[683]:   Duration: 00:00:16.00, start: 0.000000, bitrate: 2410 kb/s
+дек 31 00:06:06 hixos plasmashell[683]:   Stream #0:0[0x1](und): Video: h264 (avc1 / 0x31637661), none, 2560x1440, 2407 kb/s, 30 fps, 30 tbr, 15360 tbn (default)
+дек 31 00:06:06 hixos plasmashell[683]:     Metadata:
+дек 31 00:06:06 hixos plasmashell[683]:       handler_name    : VideoHandler
+дек 31 00:06:06 hixos plasmashell[683]:       encoder         : Lavc63.24.100 libx264
+дек 31 00:06:06 hixos plasmashell[683]: Input #0, mov,mp4,m4a,3gp,3g2,mj2, from '/usr/share/hixos/dock/wallpaper.mp4':
+дек 31 00:06:06 hixos plasmashell[683]:   Metadata:
+дек 31 00:06:06 hixos plasmashell[683]:     major_brand     : isom
+дек 31 00:06:06 hixos plasmashell[683]:     minor_version   : 512
+дек 31 00:06:06 hixos plasmashell[683]:     compatible_brands: isomiso2avc1mp41
+дек 31 00:06:06 hixos plasmashell[683]:     encoder         : Lavf63.16.100
+дек 31 00:06:06 hixos plasmashell[683]:   Duration: 00:00:16.00, start: 0.000000, bitrate: 2410 kb/s
+дек 31 00:06:06 hixos plasmashell[683]:   Stream #0:0[0x1](und): Video: h264 (High) (avc1 / 0x31637661), yuv420p(tv, bt709/unknown/unknown, progressive), 2560x1440, 2407 kb/s, 30 fps, 30 tbr, 15360 tbn (default)
+дек 31 00:06:06 hixos plasmashell[683]:     Metadata:
+дек 31 00:06:06 hixos plasmashell[683]:       handler_name    : VideoHandler
+дек 31 00:06:06 hixos plasmashell[683]:       encoder         : Lavc63.24.100 libx264
+дек 31 00:06:06 hixos plasmashell[683]: Input #0, mov,mp4,m4a,3gp,3g2,mj2, from '/usr/share/hixos/dock/wallpaper.mp4':
+дек 31 00:06:06 hixos plasmashell[683]:   Metadata:
+дек 31 00:06:06 hixos plasmashell[683]:     major_brand     : isom
+дек 31 00:06:06 hixos plasmashell[683]:     minor_version   : 512
+дек 31 00:06:06 hixos plasmashell[683]:     compatible_brands: isomiso2avc1mp41
+дек 31 00:06:06 hixos plasmashell[683]:     encoder         : Lavf63.16.100
+дек 31 00:06:06 hixos plasmashell[683]:   Duration: 00:00:16.00, start: 0.000000, bitrate: 2410 kb/s
+дек 31 00:06:06 hixos plasmashell[683]:   Stream #0:0[0x1](und): Video: h264 (High) (avc1 / 0x31637661), yuv420p(tv, bt709/unknown/unknown, progressive), 2560x1440, 2407 kb/s, 30 fps, 30 tbr, 15360 tbn (default)
+дек 31 00:06:06 hixos plasmashell[683]:     Metadata:
+дек 31 00:06:06 hixos plasmashell[683]:       handler_name    : VideoHandler
+дек 31 00:06:06 hixos plasmashell[683]:       encoder         : Lavc63.24.100 libx264
+дек 31 00:06:06 hixos plasmashell[683]: "No HW decoder found"
+дек 31 00:07:50 hixos plasmashell[683]: Begin Suppressing sleep signal arrived
+дек 31 00:08:12 hixos plasmashell[683]: Stop Suppressing sleep signal arrived
+дек 31 00:08:53 hixos plasmashell[683]: QProcess: Destroyed while process ("/usr/share/plasma/wallpapers/luisbocanegra.smart.video.wallpaper.reborn/contents/ui/tools/gdbus_get_signal.sh") is still running.
+дек 31 00:08:53 hixos plasmashell[683]: Activity added twice "8101acd2-93b6-4ba8-bb72-68ab45cf093d"

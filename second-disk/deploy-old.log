@@ -1,0 +1,4 @@
+hixos-boot-deploy: updated EFI/hixos/grubx64.efi
+hixos-boot-deploy: updated EFI/BOOT/grubx64.efi
+hixos-boot-deploy: updated EFI/hixos/menu/refind.conf
+hixos-boot-deploy: done

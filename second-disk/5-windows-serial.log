@@ -1,0 +1,29 @@
+[2J[001;001H[=3h[2J[001;001H[2J[001;001H[8;042;160t[2J[001;001HBdsDxe: loading Boot000B "HixOS Boot Menu" from HD(1,GPT,439969AA-BE2A-4541-A8CC-E2E0DE084C8F,0x800,0x96000)/\EFI\hixos\menu\shimx64.efi
+BdsDxe: starting Boot000B "HixOS Boot Menu" from HD(1,GPT,439969AA-BE2A-4541-A8CC-E2E0DE084C8F,0x800,0x96000)/\EFI\hixos\menu\shimx64.efi
+Invalid call efi_update_mem_attrs(addr:0x78EFB680-0x78EFC67F, size:0x1000, +r, -wx)
+ addr is not page aligned
+[2J[001;001H[=3h[2J[001;001H[2J[001;001H[8;042;160t[2J[001;001HBdsDxe: loading Boot00AA "Windows Boot Manager" from HD(1,GPT,D869DEB1-70CE-408F-94D0-639F506A8A93,0x800,0x32000)/\EFI\Microsoft\Boot\bootmgfw.efi
+BdsDxe: starting Boot00AA "Windows Boot Manager" from HD(1,GPT,D869DEB1-70CE-408F-94D0-639F506A8A93,0x800,0x32000)/\EFI\Microsoft\Boot\bootmgfw.efi
+[2J[001;001H[001;001HUEFI Interactive Shell v2.2
+EDK II
+UEFI v2.70 (EDK II, 0x00010000)
+[1m[33m[40mMapping table[0m[37m[40m
+[1m[33m[40m      FS0:[0m[37m[40m [1m[37m[40mAlias(s):[0m[37m[40mHD1b:;BLK2:
+          PciRoot(0x0)/Pci(0x4,0x0)/HD(1,GPT,D869DEB1-70CE-408F-94D0-639F506A8A93)
+[1m[33m[40m      FS1:[0m[37m[40m [1m[37m[40mAlias(s):[0m[37m[40mHD2b:;BLK6:
+          PciRoot(0x0)/Pci(0x5,0x0)/HD(1,GPT,439969AA-BE2A-4541-A8CC-E2E0DE084C8F)
+[1m[33m[40m      FS2:[0m[37m[40m [1m[37m[40mAlias(s):[0m[37m[40mHD2c:;BLK7:
+          PciRoot(0x0)/Pci(0x5,0x0)/HD(2,GPT,90BB48A3-A80C-4725-8B46-0E196554B614)
+[1m[33m[40m     BLK1:[0m[37m[40m [1m[37m[40mAlias(s):[0m[37m[40m
+          PciRoot(0x0)/Pci(0x4,0x0)
+[1m[33m[40m     BLK3:[0m[37m[40m [1m[37m[40mAlias(s):[0m[37m[40m
+          PciRoot(0x0)/Pci(0x4,0x0)/HD(2,GPT,97C118E4-D87F-48B6-A3EC-79337484B8D5)
+[1m[33m[40m     BLK4:[0m[37m[40m [1m[37m[40mAlias(s):[0m[37m[40m
+          PciRoot(0x0)/Pci(0x4,0x0)/HD(3,GPT,BF035D91-6CB0-4AB9-BF1D-89A3E35FAC2C)
+[1m[33m[40m     BLK5:[0m[37m[40m [1m[37m[40mAlias(s):[0m[37m[40m
+          PciRoot(0x0)/Pci(0x5,0x0)
+[1m[33m[40m     BLK8:[0m[37m[40m [1m[37m[40mAlias(s):[0m[37m[40m
+          PciRoot(0x0)/Pci(0x5,0x0)/HD(3,GPT,5AA0FBBC-B5C1-43A7-88CA-58CA69466850)
+[1m[33m[40m     BLK0:[0m[37m[40m [1m[37m[40mAlias(s):[0m[37m[40m
+          PciRoot(0x0)/Pci(0x1F,0x2)/Sata(0x2,0xFFFF,0x0)
+[023;001HPress [1m[37m[40mESC[0m[37m[40m in 5 seconds to skip [1m[33m[40mstartup.nsh[0m[37m[40m or any other key to continue.[023;001HPress [1m[37m[40mESC[0m[37m[40m in 4 seconds to skip [1m[33m[40mstartup.nsh[0m[37m[40m or any other key to continue.[023;001HPress [1m[37m[40mESC[0m[37m[40m in 3 seconds to skip [1m[33m[40mstartup.nsh[0m[37m[40m or any other key to continue.

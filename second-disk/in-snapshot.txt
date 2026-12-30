@@ -1,0 +1,3 @@
+rw root=UUID=e3207c23-7ab5-43d5-9c2c-de1bfc7f1334 rootflags=subvol=/@/.snapshots/2/snapshot quiet
+overlay overlay
+-rwxr-xr-x 1 root root 378112 дек  4 22:57 /usr/bin/plasmalogin
