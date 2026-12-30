@@ -17,7 +17,7 @@ Tile {
     wide: true
     text: hasWifi ? "Wi-Fi" : Words.say("Network", "Сеть")
     subtitle: hasWifi && !lit ? Words.say("Off", "Выключен") : connection
-    icon.name: hasWifi ? "network-wireless-symbolic" : "network-wired-symbolic"
+    icon.name: hasWifi ? "network-wireless-symbolic" : "network-wired-activated-symbolic"
     lit: hasWifi ? canSwitch && connections.wirelessEnabled : devices.wiredDeviceAvailable && connection !== ""
 
     onClicked: {

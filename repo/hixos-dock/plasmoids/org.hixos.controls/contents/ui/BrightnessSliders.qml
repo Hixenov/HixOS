@@ -5,7 +5,8 @@ import org.kde.plasma.private.brightnesscontrolplugin as Brightness
 
 // One for each screen that can be dimmed
 ColumnLayout {
-    visible: control.isBrightnessAvailable
+    // Not "visible": that one is false as long as the Loader around it is hidden
+    readonly property bool available: control.isBrightnessAvailable
 
     Brightness.ScreenBrightnessControl {
         id: control

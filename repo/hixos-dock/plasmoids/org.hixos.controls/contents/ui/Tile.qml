@@ -15,8 +15,9 @@ T.AbstractButton {
 
     readonly property real unit: Kirigami.Units.gridUnit
 
-    Layout.fillWidth: true
-    Layout.preferredWidth: wide ? unit * 7 : unit * 3
+    // The wide ones take the room that is left
+    Layout.fillWidth: wide
+    Layout.preferredWidth: unit * 3
     Layout.preferredHeight: unit * 3
     implicitWidth: unit * 3
     implicitHeight: unit * 3

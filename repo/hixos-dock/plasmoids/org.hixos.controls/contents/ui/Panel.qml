@@ -24,9 +24,9 @@ FocusScope {
         done();
     }
 
-    Layout.minimumWidth: unit * 15
-    Layout.preferredWidth: unit * 15
-    Layout.maximumWidth: unit * 15
+    Layout.minimumWidth: unit * 19
+    Layout.preferredWidth: unit * 19
+    Layout.maximumWidth: unit * 19
     Layout.minimumHeight: content.implicitHeight + Kirigami.Units.largeSpacing * 2
     Layout.preferredHeight: Layout.minimumHeight
     Layout.maximumHeight: Layout.minimumHeight
@@ -56,15 +56,18 @@ FocusScope {
             spacing: Kirigami.Units.largeSpacing
 
             ColumnLayout {
+                Layout.fillWidth: false
+                Layout.preferredWidth: panel.unit * 9
                 spacing: Kirigami.Units.largeSpacing
                 Loader {
-                    Layout.preferredWidth: panel.unit * 7
+                    Layout.fillWidth: true
                     Layout.preferredHeight: panel.unit * 3
                     source: "WifiTile.qml"
                 }
                 RowLayout {
                     spacing: Kirigami.Units.largeSpacing
                     Tile {
+                        Layout.fillWidth: true
                         text: "KDE Connect"
                         icon.name: "kdeconnect-symbolic"
                         onClicked: panel.settings("kcm_kdeconnect")
@@ -89,13 +92,12 @@ FocusScope {
             Loader {
                 id: quiet
                 focus: true
-                Layout.preferredWidth: panel.unit * 7
+                Layout.fillWidth: true
                 Layout.preferredHeight: panel.unit * 3
                 source: "QuietTile.qml"
                 onLoaded: item.focus = true
             }
             Loader {
-                Layout.fillWidth: true
                 Layout.preferredWidth: panel.unit * 3
                 Layout.preferredHeight: panel.unit * 3
                 source: "AwakeTile.qml"
@@ -110,8 +112,6 @@ FocusScope {
         RowLayout {
             spacing: Kirigami.Units.largeSpacing
             Tile {
-                Layout.preferredWidth: panel.unit * 7
-                Layout.fillWidth: false
                 wide: true
                 text: Words.say("Look", "Вид")
                 subtitle: "HixOS Dock"
@@ -132,7 +132,7 @@ FocusScope {
 
         Loader {
             Layout.fillWidth: true
-            visible: item?.visible ?? false
+            visible: item?.available ?? false
             source: "BrightnessSliders.qml"
         }
         Loader {
@@ -143,21 +143,25 @@ FocusScope {
         RowLayout {
             spacing: Kirigami.Units.largeSpacing
             Tile {
+                Layout.fillWidth: true
                 text: Words.say("System settings", "Параметры системы")
                 icon.name: "configure-symbolic"
                 onClicked: panel.run("systemsettings")
             }
             Tile {
+                Layout.fillWidth: true
                 text: Words.say("System monitor", "Системный монитор")
                 icon.name: "speedometer-symbolic"
                 onClicked: panel.run("plasma-systemmonitor")
             }
             Tile {
+                Layout.fillWidth: true
                 text: Words.say("Lock", "Заблокировать")
                 icon.name: "system-lock-screen-symbolic"
                 onClicked: panel.run("loginctl lock-session")
             }
             Tile {
+                Layout.fillWidth: true
                 text: Words.say("Shut down or log out", "Выключить или выйти")
                 icon.name: "system-shutdown-symbolic"
                 onClicked: panel.run("busctl --user call org.kde.LogoutPrompt /LogoutPrompt org.kde.LogoutPrompt promptAll")
