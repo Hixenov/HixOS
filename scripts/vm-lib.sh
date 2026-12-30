@@ -63,6 +63,24 @@ keys() { # QEMU key names, one at a time
     local key
     for key in "$@"; do echo "sendkey $key 30"; sleep 0.15; done | monitor
 }
+click() { # x, y on the 1280x800 screen, needs the QMP socket and usb-tablet
+    local press='{"type":"btn","data":{"button":"left","down":%s}}'
+    local move='{"type":"abs","data":{"axis":"x","value":%d}},{"type":"abs","data":{"axis":"y","value":%d}}'
+    local event='{"execute":"input-send-event","arguments":{"events":[%s]}}\n'
+    {
+        echo '{"execute":"qmp_capabilities"}'
+        # shellcheck disable=SC2059
+        printf "$event" "$(printf "$move" $(( $1 * 32767 / 1280 )) $(( $2 * 32767 / 800 )))"
+        sleep 0.3
+        # shellcheck disable=SC2059
+        printf "$event" "$(printf "$press" true)"
+        sleep 0.1
+        # shellcheck disable=SC2059
+        printf "$event" "$(printf "$press" false)"
+        sleep 0.3
+    } | socat - "UNIX-CONNECT:$tmp/qmp" >/dev/null
+    sleep 1
+}
 type_text() { # lower-case Latin letters, spaces and dashes
     local i char names=()
     for (( i = 0; i < ${#1}; i++ )); do
@@ -181,6 +199,39 @@ video_open() {
 switch_look() { # prefix, theme; the tool needs the display, so the user manager starts it
     guest "$1 systemd-run --user --quiet --collect --pipe --wait /usr/bin/plasma-apply-lookandfeel --apply $2 --resetLayout" >&2 || true
 }
+island_says() { # prefix, name of the setting
+    shell_says "$1" "var w = panels().map(function(p) { return p.widgets(\"org.hixos.island\"); }).filter(function(l) { return l.length; })[0][0]; w.currentConfigGroup = [\"General\"]; print(w.readConfig(\"$2\"))"
+}
+check_controls() { # prefix; the window opens with "Do not disturb" chosen
+    local inhibit='org.freedesktop.PowerManagement.Inhibit /org/freedesktop/PowerManagement/Inhibit org.freedesktop.PowerManagement.Inhibit'
+    local notices='org.freedesktop.Notifications /org/freedesktop/Notifications org.freedesktop.Notifications'
+    keys meta_l-shift-h
+    sleep 4
+    screenshot 14-controls
+    keys spc
+    sleep 1
+    verify 'controls: do not disturb goes on' 'b true' "$(guest "$1 busctl --user get-property $notices Inhibited" || true)"
+    keys tab spc
+    sleep 1
+    verify 'controls: the screen stays on' 'b true' "$(guest "$1 busctl --user call $inhibit HasInhibit" || true)"
+    # Night light, look, screenshot, search, then the button of the volume
+    keys tab tab tab tab tab spc
+    sleep 1
+    verify 'controls: the sound is off' yes "$(guest "$1 wpctl get-volume @DEFAULT_AUDIO_SINK@" | grep MUTED >/dev/null && echo yes || echo no)"
+    screenshot 14-controls-on
+    keys spc
+    sleep 1
+    verify 'controls: the sound is back' no "$(guest "$1 wpctl get-volume @DEFAULT_AUDIO_SINK@" | grep MUTED >/dev/null && echo yes || echo no)"
+    # Leave everything as it was
+    keys esc
+    sleep 1
+    keys meta_l-shift-h
+    sleep 2
+    keys spc tab spc esc
+    sleep 1
+    verify 'controls: do not disturb goes off' 'b false' "$(guest "$1 busctl --user get-property $notices Inhibited" || true)"
+    verify 'controls: the screen may go off again' 'b false' "$(guest "$1 busctl --user call $inhibit HasInhibit" || true)"
+}
 check_dock() { # prefix
     local playing paused panels='print(panels().map(function(p) { return p.location; }).sort().join(" "))'
     local widgets='.widgets().map(function(w) { return w.type.replace("org.kde.plasma.", ""); }).join(" ")'
@@ -191,7 +242,7 @@ check_dock() { # prefix
     sleep 40
     screenshot 13-dock
     verify 'dock: panels' 'bottom top' "$(shell_says "$1" "$panels")"
-    verify 'dock: bar on top' 'kickoff panelspacer org.hixos.island panelspacer systemtray digitalclock' \
+    verify 'dock: bar on top' 'kickoff panelspacer org.hixos.island panelspacer systemtray org.hixos.controls digitalclock' \
         "$(shell_says "$1" "print(panels().filter(function(p) { return p.location == \"top\"; })[0]$widgets)")"
     verify 'dock: programs' 'icontasks trash' \
         "$(shell_says "$1" "print(panels().filter(function(p) { return p.location == \"bottom\"; })[0]$widgets)")"
@@ -213,11 +264,28 @@ check_dock() { # prefix
     keys right
     sleep 4
     screenshot 13-island-performance
+    keys left
+    sleep 1
+    click 343 172 # pause
+    verify 'island: the pause button reaches the player' Paused "$(guest 'cat /home/hixos/player-status' || true)"
+    click 805 179 # start the timer
+    click 667 98
+    type_text 'buy milk'
+    keys ret
+    click 920 150
+    type_text 'note'
+    sleep 2
+    screenshot 13-island-used
+    verify 'island: a task is kept' '["buy milk"]' "$(island_says "$1" tasks)"
+    verify 'island: a note is kept' note "$(island_says "$1" notes)"
     keys esc
+    sleep 2
+    screenshot 13-island-timer
     guest "$1 systemctl --user stop test-player" || true
+    check_controls "$1"
     guest 'journalctl -b _UID=1000 --no-pager | grep org.hixos | head -n 20' >&2 || true
     verify 'dock: errors of our widgets' 0 \
-        "$(guest 'journalctl -b _UID=1000 --no-pager | grep -cE "org.hixos.(monitor|island)/"' || true)"
+        "$(guest 'journalctl -b _UID=1000 --no-pager | grep -cE "org.hixos.(monitor|island|controls)/"' || true)"
     verify 'dock: the video is open' yes "$(video_open)"
     playing=$(shell_cpu)
     guest "$1 systemd-run --user --quiet --collect --unit=test-full konsole --fullscreen" || true

@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
 """A music player that plays nothing, to test the island of HixOS Dock."""
+import pathlib
+
 import dbus
 import dbus.mainloop.glib
 import dbus.service
@@ -26,6 +28,18 @@ class Player(dbus.service.Object):
     @dbus.service.method(dbus.PROPERTIES_IFACE, "s", "a{sv}")
     def GetAll(self, interface):
         return STATE.get(interface, {})
+
+    @dbus.service.signal(dbus.PROPERTIES_IFACE, "sa{sv}as")
+    def PropertiesChanged(self, interface, changed, invalidated):
+        pass
+
+    @dbus.service.method(PLAYER)
+    def PlayPause(self):
+        status = "Paused" if STATE[PLAYER]["PlaybackStatus"] == "Playing" else "Playing"
+        STATE[PLAYER]["PlaybackStatus"] = status
+        # The test reads this file
+        pathlib.Path("/home/hixos/player-status").write_text(status)
+        self.PropertiesChanged(PLAYER, {"PlaybackStatus": status}, [])
 
 
 dbus.mainloop.glib.DBusGMainLoop(set_as_default=True)
