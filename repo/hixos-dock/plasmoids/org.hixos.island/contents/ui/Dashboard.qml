@@ -12,6 +12,7 @@ Item {
 
     required property var island
     readonly property real unit: Kirigami.Units.gridUnit
+    property int page: 0
     property date today: new Date()
     property var tasks: readTasks()
 
@@ -59,6 +60,9 @@ Item {
         }
     }
 
+    Keys.onLeftPressed: page = 0
+    Keys.onRightPressed: page = 1
+
     // The date may change while the window is closed
     Connections {
         target: board.island
@@ -80,23 +84,31 @@ Item {
         anchors.margins: Kirigami.Units.largeSpacing
         spacing: Kirigami.Units.largeSpacing
 
-        PlasmaComponents.TabBar {
+        RowLayout {
             id: tabs
             focus: true
-            PlasmaComponents.TabButton {
-                text: board.island.say("Dashboard", "Обзор")
-                icon.name: "view-grid-symbolic"
-            }
-            PlasmaComponents.TabButton {
-                text: board.island.say("Performance", "Нагрузка")
-                icon.name: "speedometer-symbolic"
+            spacing: Kirigami.Units.smallSpacing
+            Repeater {
+                model: [
+                    { text: board.island.say("Dashboard", "Обзор"), icon: "view-grid-symbolic" },
+                    { text: board.island.say("Performance", "Нагрузка"), icon: "speedometer-symbolic" }
+                ]
+                PlasmaComponents.ToolButton {
+                    required property var modelData
+                    required property int index
+                    text: modelData.text
+                    icon.name: modelData.icon
+                    down: board.page === index
+                    focusPolicy: Qt.NoFocus
+                    onClicked: board.page = index
+                }
             }
         }
 
         StackLayout {
             Layout.fillWidth: true
             Layout.fillHeight: true
-            currentIndex: tabs.currentIndex
+            currentIndex: board.page
 
             RowLayout {
                 spacing: Kirigami.Units.largeSpacing
