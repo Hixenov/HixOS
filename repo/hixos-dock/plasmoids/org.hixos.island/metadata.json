@@ -1,0 +1,15 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [{ "Name": "Hixenov" }],
+        "Category": "Windows and Tasks",
+        "Description": "A black capsule for the panel: music, notifications, a focus timer, tasks and notes",
+        "Description[ru]": "Чёрная капсула для панели: музыка, уведомления, таймер, задачи и заметки",
+        "Icon": "hixos-menu",
+        "Id": "org.hixos.island",
+        "License": "GPL-2.0-or-later",
+        "Name": "HixOS Island",
+        "Website": "https://github.com/Hixenov/HixOS"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

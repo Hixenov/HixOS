@@ -10,14 +10,23 @@ bar.height = 2 * Math.ceil(units(1.7) / 2);
 bar.floating = false;
 bar.opacity = "translucent";
 
-bar.addWidget("org.kde.plasma.kickoff");
+var menu = bar.addWidget("org.kde.plasma.kickoff");
+menu.currentConfigGroup = ["General"];
+menu.writeConfig("icon", "hixos-menu");
+menu.writeConfig("menuLabel", "HixOS");
 // The menu of the active window. Programs without one leave it empty.
 bar.addWidget("org.kde.plasma.appmenu");
+// Between two spacers a widget stands in the middle of the screen
+bar.addWidget("org.kde.plasma.panelspacer");
+var island = bar.addWidget("org.hixos.island"); // also makes the bar see-through
+island.globalShortcut = "Meta+H";
 bar.addWidget("org.kde.plasma.panelspacer");
 bar.addWidget("org.kde.plasma.systemtray");
 var clock = bar.addWidget("org.kde.plasma.digitalclock");
 clock.currentConfigGroup = ["Appearance"];
 clock.writeConfig("dateDisplayFormat", 1); // beside the time
+clock.writeConfig("dateFormat", "custom");
+clock.writeConfig("customDateFormat", "ddd d MMM");
 
 // --- Dock ---
 var dock = new Panel;
