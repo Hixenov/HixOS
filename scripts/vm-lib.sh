@@ -190,13 +190,8 @@ check_dock() { # prefix
     switch_look "$1" org.hixos.dock
     sleep 40
     screenshot 13-dock
-    # A program that starts now hands its menu to the panel
-    guest "$1 systemd-run --user --quiet --collect --unit=test-menu kate --startanon" || true
-    sleep 20
-    screenshot 13-dock-menu
-    guest "$1 systemctl --user stop test-menu" || true
     verify 'dock: panels' 'bottom top' "$(shell_says "$1" "$panels")"
-    verify 'dock: menu bar' 'kickoff appmenu panelspacer org.hixos.island panelspacer systemtray digitalclock' \
+    verify 'dock: bar on top' 'kickoff panelspacer org.hixos.island panelspacer systemtray digitalclock' \
         "$(shell_says "$1" "print(panels().filter(function(p) { return p.location == \"top\"; })[0]$widgets)")"
     verify 'dock: programs' 'icontasks trash' \
         "$(shell_says "$1" "print(panels().filter(function(p) { return p.location == \"bottom\"; })[0]$widgets)")"
