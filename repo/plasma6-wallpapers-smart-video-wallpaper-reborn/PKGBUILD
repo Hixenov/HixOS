@@ -1,0 +1,28 @@
+# Same name as in the AUR, so pacman sees one package and not two.
+# Only the QML part. The C++ part is for switching videos by sunrise and sunset,
+# the author keeps it optional, and it would need a rebuild with every new Plasma.
+
+pkgname='plasma6-wallpapers-smart-video-wallpaper-reborn'
+pkgver='2.18.0'
+pkgrel='1'
+pkgdesc='Plasma wallpaper plugin that plays videos on the desktop'
+url='https://github.com/luisbocanegra/plasma-smart-video-wallpaper-reborn'
+arch=('any')
+license=('GPL-2.0-or-later')
+depends=('glib2' 'plasma5support' 'plasma-workspace' 'qt6-5compat' 'qt6-multimedia' 'qt6-multimedia-ffmpeg')
+makedepends=('gettext')
+source=("${url}/archive/v${pkgver}/plasma-smart-video-wallpaper-reborn-${pkgver}.tar.gz")
+sha256sums=('851876f015fcda0d904ddb2be03a3499f9a3546c3d162847e4d8b960781dc6cc')
+
+package() {
+	cd "plasma-smart-video-wallpaper-reborn-${pkgver}"
+	local id='luisbocanegra.smart.video.wallpaper.reborn' po lang
+	install -dm755 "${pkgdir}/usr/share/plasma/wallpapers"
+	cp -R package "${pkgdir}/usr/share/plasma/wallpapers/${id}"
+	for po in translate/*.po; do
+		lang=$(basename "${po}" .po)
+		install -dm755 "${pkgdir}/usr/share/locale/${lang}/LC_MESSAGES"
+		msgfmt -o "${pkgdir}/usr/share/locale/${lang}/LC_MESSAGES/plasma_wallpaper_${id}.mo" "${po}"
+	done
+	install -Dm644 -t "${pkgdir}/usr/share/licenses/${pkgname}/" LICENSE
+}
