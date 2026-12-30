@@ -62,6 +62,10 @@ for (var i = 0; i < allDesktops.length; i++) {
     allDesktops[i].writeConfig("BackgroundColor", "#1a1b26");
     // The rest are the defaults of the plugin: no sound, a pause under a
     // maximized or fullscreen window and on a low battery
+    // Icons in columns from the right, the widgets are on the left
+    allDesktops[i].currentConfigGroup = ["General"];
+    allDesktops[i].writeConfig("arrangement", 1);
+    allDesktops[i].writeConfig("alignment", 1);
 }
 
 // Widgets in a column on the left, only on the first screen
