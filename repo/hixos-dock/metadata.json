@@ -1,0 +1,12 @@
+{
+    "KPackageStructure": "Plasma/LookAndFeel",
+    "KPlugin": {
+        "Authors": [{ "Name": "Hixenov" }],
+        "Description": "Menu bar on top, a dock, widgets and a live wallpaper",
+        "Description[ru]": "Панель меню сверху, док, виджеты и живые обои",
+        "Id": "org.hixos.dock",
+        "License": "GPL-2.0-or-later",
+        "Name": "HixOS Dock",
+        "Website": "https://github.com/Hixenov/HixOS"
+    }
+}

@@ -3,7 +3,7 @@
 
 pkgname='hixos-desktop'
 pkgver='1.0.0'
-pkgrel='4'
+pkgrel='5'
 pkgdesc='HixOS desktop: Plasma, applications, sound, graphics and fonts'
 url='https://github.com/Hixenov/HixOS'
 arch=('any')
@@ -15,6 +15,7 @@ depends=(
 	# HixOS packages, built from repo/
 	hixos-ai
 	hixos-branding
+	hixos-dock
 	hixos-gpu
 	hixos-settings
 	hixos-terminal
