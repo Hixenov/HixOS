@@ -163,6 +163,56 @@ chown hixos:hixos /home/hixos/ask"
     guest "$1 journalctl --user -u test-hixlamp --no-pager | tail -n 20" || true
 }
 
+# The second look: does it switch on, does the video stop behind a fullscreen
+# window, and does the way back work?
+# $1 runs a command in the session of the user, inside the guest.
+shell_says() { # prefix, JavaScript without single quotes
+    guest "$1 busctl --user --json=short call org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell evaluateScript s '$2'" |
+        jq -r '.data[0]' || true
+}
+shell_cpu() { # processor time of the Plasma shell in ten seconds, in ticks of 10 ms
+    # shellcheck disable=SC2016
+    guest 'cpu() { awk "{print \$14 + \$15}" "/proc/$(pgrep -ox plasmashell)/stat"; }; a=$(cpu); sleep 10; echo $(( $(cpu) - a ))' || echo 0
+}
+video_open() {
+    # shellcheck disable=SC2016
+    guest 'ls -l "/proc/$(pgrep -ox plasmashell)/fd" | grep wallpaper.mp4 >/dev/null && echo yes || echo no' || true
+}
+check_dock() { # prefix
+    local playing paused panels='print(panels().map(function(p) { return p.location; }).sort().join(" "))'
+    local widgets='.widgets().map(function(w) { return w.type.replace("org.kde.plasma.", ""); }).join(" ")'
+    guest "$1 plasma-apply-lookandfeel --apply org.hixos.dock --resetLayout" >&2 || true
+    sleep 40
+    screenshot 13-dock
+    verify 'dock: panels' 'bottom top' "$(shell_says "$1" "$panels")"
+    verify 'dock: menu bar' 'kickoff appmenu panelspacer systemtray digitalclock' \
+        "$(shell_says "$1" "print(panels().filter(function(p) { return p.location == \"top\"; })[0]$widgets)")"
+    verify 'dock: programs' 'icontasks trash' \
+        "$(shell_says "$1" "print(panels().filter(function(p) { return p.location == \"bottom\"; })[0]$widgets)")"
+    verify 'dock: widgets' 'digitalclock mediacontroller systemmonitor.cpu systemmonitor.memory' \
+        "$(shell_says "$1" "print(desktops()[0]$widgets)")"
+    verify 'dock: wallpaper' luisbocanegra.smart.video.wallpaper.reborn \
+        "$(shell_says "$1" 'print(desktops()[0].wallpaperPlugin)')"
+    verify 'dock: the video is open' yes "$(video_open)"
+    playing=$(shell_cpu)
+    guest "$1 systemd-run --user --quiet --collect --unit=test-full konsole --fullscreen" || true
+    sleep 12
+    screenshot 14-dock-fullscreen
+    paused=$(shell_cpu)
+    echo "dock: processor time with the video $playing, behind a window $paused" >&2
+    verify 'dock: a fullscreen window stops the video' yes "$( (( playing > 20 && paused * 3 < playing )) && echo yes || echo no)"
+    guest "$1 systemctl --user stop test-full" || true
+
+    guest "$1 plasma-apply-lookandfeel --apply org.hixos.desktop --resetLayout" >&2 || true
+    sleep 20
+    screenshot 15-dock-off
+    verify 'first look again: panels' bottom "$(shell_says "$1" "$panels")"
+    verify 'first look again: wallpaper' org.kde.image "$(shell_says "$1" 'print(desktops()[0].wallpaperPlugin)')"
+    verify 'first look again: the video is closed' no "$(video_open)"
+    verify 'Plasma never crashed' 0 "$(guest "$1 systemctl --user show -P NRestarts plasma-plasmashell.service" || true)"
+    guest "$1 journalctl --user -u plasma-plasmashell --no-pager | tail -n 60" >"$smoke_dir/plasmashell.log" 2>&1 || true
+}
+
 # --- QEMU guest agent: one JSON object per line over a socket ---
 agent_request() { # json, seconds to wait
     local line

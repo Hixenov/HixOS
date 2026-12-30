@@ -161,6 +161,7 @@ if [[ "${SMOKE_TYPING:-0}" == 1 ]]; then
     keys esc
     sleep 1
     check_hixlamp "$user_prefix HOME=/home/hixos"
+    check_dock "$user_prefix HOME=/home/hixos"
 fi
 
 if grep -q '^FAIL' "$report"; then
