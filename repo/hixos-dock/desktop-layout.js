@@ -22,6 +22,8 @@ var island = bar.addWidget("org.hixos.island"); // also makes the bar see-throug
 island.globalShortcut = "Meta+H";
 bar.addWidget("org.kde.plasma.panelspacer");
 bar.addWidget("org.kde.plasma.systemtray");
+var controls = bar.addWidget("org.hixos.controls");
+controls.globalShortcut = "Meta+Shift+H";
 var clock = bar.addWidget("org.kde.plasma.digitalclock");
 clock.currentConfigGroup = ["Appearance"];
 clock.writeConfig("dateDisplayFormat", 1); // beside the time

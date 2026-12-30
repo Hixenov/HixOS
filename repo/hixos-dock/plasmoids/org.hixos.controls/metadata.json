@@ -1,0 +1,15 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [{ "Name": "Hixenov" }],
+        "Category": "System Information",
+        "Description": "Network, Bluetooth, sound, brightness and more in one window",
+        "Description[ru]": "Сеть, Bluetooth, звук, яркость и другое в одном окне",
+        "Icon": "adjustlevels",
+        "Id": "org.hixos.controls",
+        "License": "GPL-2.0-or-later",
+        "Name": "HixOS Controls",
+        "Website": "https://github.com/Hixenov/HixOS"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

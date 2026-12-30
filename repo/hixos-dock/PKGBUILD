@@ -10,8 +10,9 @@ pkgdesc='HixOS Dock, a global theme for Plasma with an island, a dock and a live
 url='https://github.com/Hixenov/HixOS'
 arch=('any')
 license=('GPL-2.0-or-later' 'CC-BY-SA-4.0')
-depends=('hixos-branding' 'kcoreaddons' 'knotifications' 'kquickcharts' 'ksystemstats' 'libksysguard' 'plasma-desktop' 'plasma-workspace'
-	'plasma6-wallpapers-smart-video-wallpaper-reborn')
+depends=('bluez-qt' 'hixos-branding' 'kcmutils' 'kcoreaddons' 'knotifications' 'kquickcharts' 'ksystemstats' 'libksysguard'
+	'plasma-desktop' 'plasma-nm' 'plasma-pa' 'plasma-workspace' 'plasma5support'
+	'plasma6-wallpapers-smart-video-wallpaper-reborn' 'powerdevil')
 makedepends=('ffmpeg' 'python-numpy')
 source=('desktop-layout.js' 'make-wallpaper.py' 'menu.svg' 'metadata.json')
 sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP')
@@ -31,6 +32,7 @@ package() {
 	install -Dm644 "${startdir}/../../branding/plasma/defaults" "${theme}/contents/defaults"
 	install -Dm644 menu.svg "${pkgdir}/usr/share/icons/hicolor/scalable/apps/hixos-menu.svg"
 	install -dm755 "${plasmoids}"
+	cp -R "${startdir}/plasmoids/org.hixos.controls" "${plasmoids}/"
 	for widget in org.hixos.island org.hixos.monitor; do
 		cp -R "${startdir}/plasmoids/${widget}" "${plasmoids}/"
 		install -m644 -t "${plasmoids}/${widget}/contents/ui/" "${startdir}/plasmoids/Meters.qml"
